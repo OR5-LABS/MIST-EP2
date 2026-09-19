@@ -22,11 +22,12 @@
 // SIMT custom instructions (custom-0 opcode 0x0B, funct7 selects the op):
 //   Encoded R-type:  funct7 | rs2 | rs1 | funct3 | rd | 0x0B
 //   -----------------------------------------------------------------------
-//   VSETMASK  f7=0x00 f3=0 : lanemask <- rs1[3:0]          (rd ignored)
+//   VSETMASK  f7=0x00 f3=0 : lanemask <- rs1[7:0]          (rd ignored)
 //   VBCAST    f7=0x01 f3=0 : vregs[all lanes][rd] <- rs1   (active lanes only;
 //                            lane0 slot mirrors the scalar x[rd])
-//   VLANEW    f7=0x02 f3=0 : vregs[rs2[1:0]][rd] <- rs1    (write ONE lane's
-//                            vreg#rd, lane index = rs2[1:0]); lane0 -> x[rd]
+//   VLANEW    f7=0x02 f3=0 : vregs[rs2[2:0]][rd] <- rs1    (write ONE lane's
+//                            vreg#rd, lane index = the VALUE in rs2, 0..7);
+//                            lane0 -> x[rd]
 //   VADD      f7=0x10 f3=0 : per-lane vregs[L][rd] <- vregs[L][rs1]+vregs[L][rs2]
 //   VSUB      f7=0x11 f3=0 : per-lane  ... - ...
 //   VAND      f7=0x12 f3=0 : per-lane  ... & ...
@@ -36,9 +37,9 @@
 //   VMUL      f7=0x16 f3=0 : per-lane  low32(a*b)          (reuses lane ALU add
 //                            path only for index; mul is a dedicated per-lane *)
 //   VREDSUM   f7=0x20 f3=0 : x[rd] <- sum over ACTIVE lanes of vregs[L][rs1]
-//   VLANERD   f7=0x21 f3=0 : x[rd] <- vregs[rs2[1:0]][rs1] (read one lane vreg)
+//   VLANERD   f7=0x21 f3=0 : x[rd] <- vregs[rs2[2:0]][rs1] (read one lane vreg)
 //
-// The per-lane arithmetic (VADD..VMUL) is genuinely executed in 4 parallel
+// The per-lane arithmetic (VADD..VMUL) is genuinely executed in 8 parallel
 // hardware lanes in the execute stage (surya_lane instances), masked by the
 // active mask — this is the core identity, not an MMIO peripheral.
 //
@@ -181,7 +182,7 @@ module surya_core
   localparam logic [6:0] F7_VSHFLDN  = 7'h22;
   // ---- SIMT branch DIVERGENCE / RECONVERGENCE (per-lane mask + mask stack) --
   localparam logic [6:0] F7_VLT      = 7'h30;  // divergent branch: new mask = (cur & (vreg[L][rs1] <s rv2)); push parent, enter THEN
-  localparam logic [6:0] F7_VPUSH    = 7'h31;  // push cur mask, set lanemask <- rs1[3:0]
+  localparam logic [6:0] F7_VPUSH    = 7'h31;  // push cur mask, set lanemask <- rs1[7:0]
   localparam logic [6:0] F7_VELSE    = 7'h32;  // ELSE side: lanemask <- parent & ~cur (complement within parent)
   localparam logic [6:0] F7_VPOP     = 7'h33;  // reconverge: lanemask <- parent (pop stack)
 
@@ -578,7 +579,12 @@ module surya_core
           F7_VREDSUM: begin wb_we = 1'b1; wb_val = red_sum; end
           F7_VLANERD: begin wb_we = 1'b1; wb_val = lane_rd_val; end
           F7_VLT:     begin wb_we = 1'b1; wb_val = {24'b0, then_mask}; end
-          F7_VBCAST:  begin wb_we = 1'b1; wb_val = rv1; end   // lane0 = scalar
+          // lane 0's "vector" view IS the scalar x-regfile, so a broadcast may
+          // only land in x[rd] when lane 0 is ACTIVE — same predication as the
+          // per-lane writes below and as lanes 1..7 get in commit().
+          F7_VBCAST:  begin
+            if (lanemask[0]) begin wb_we = 1'b1; wb_val = rv1; end
+          end
           F7_VLANEW:  begin // lane0 slot -> x[rd] when target lane==0
             if (rv2[2:0] == 3'd0) begin wb_we = 1'b1; wb_val = rv1; end
           end
@@ -620,6 +626,10 @@ module surya_core
       pc       <= '0;
       beat2    <= 1'b0;
       ld_w0    <= 32'b0;
+      // SIMT predication state: msp alone is not enough — a stale lanemask
+      // would survive reset and predicate the first instructions of the next
+      // run (the `initial` value above does not exist in synthesised flops).
+      lanemask <= 8'h00;
       msp      <= 3'd0;
       resv_valid <= 1'b0;
       resv_addr  <= '0;
@@ -796,11 +806,13 @@ module surya_core
   logic [3:0]      rvfi_memrmask_r, rvfi_memwmask_r;
 
   // Combinational mem masks at commit time.  For a misaligned 2-beat access we
-  // report the aligned base word + beat0 (low-word) mask, matching the family
-  // word-granular RVFI convention (cf. gandiva_core.sv).  byte_off is the
-  // effective-address offset; mem_w is 0=byte,1=half,2=word.
-  wire [3:0] rvfi_rmask_c = (mem_w==2'd0) ? (4'b0001 << byte_off) :
-                            (mem_w==2'd1) ? (byte_off[1]?4'b1100:4'b0011) : 4'b1111;
+  // report the aligned base word + beat0 (low-word) mask.  Loads and stores use
+  // the SAME byte-enable window, so both masks are just be_win[3:0]: the bytes
+  // of the base word this access really touches, starting at byte_off.  (The
+  // earlier load expression assumed every access started at byte 0 of the word
+  // and reported bytes 0..1 for a halfword at offset 1, and all four bytes for
+  // a word at offset 1..3.)
+  wire [3:0] rvfi_rmask_c = be_win[3:0];
   // low-word write mask (beat0) from the byte-enable window
   wire [3:0] rvfi_wmask_c = be_win[3:0];
 

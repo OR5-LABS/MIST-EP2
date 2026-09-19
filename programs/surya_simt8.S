@@ -15,6 +15,7 @@
 #   VLANERD  f7=0x21 : x[rd] <- vregs[rs2[2:0]][rs1]
 #   VLT      f7=0x30 : divergent branch mask; x[rd] <- THEN mask
 #   VSHFLDN  f7=0x22 : per-lane vregs[L][rd] <- vregs[L+rs2[2:0]][rs1] (clamp @7)
+#   VBCAST   f7=0x01 : vregs[L][rd] <- rs1 on ACTIVE lanes (lane0 -> x[rd])
 #
 # Golden (hand-computed) for vreg1 = {1,2,3,4,5,6,7,8} (lanes 0..7):
 #   redsum(vreg1) mask 0xFF        = 1+2+3+4+5+6+7+8            = 36
@@ -162,6 +163,33 @@ _start:
     .insn r 0x0B, 0, 0x21, a0, x4, a6      # a0 = vreg4 lane0
     li   a5, 36
     bne  a0, a5, fail
+
+    # ------------------------------------------------------------------
+    # (F) VBCAST must honour the active mask on LANE 0 too.
+    #     The ISA note for VBCAST is "vregs[all lanes][rd] <- rs1 (active
+    #     lanes only; lane0 slot mirrors the scalar x[rd])". With lane 0
+    #     masked off, x[rd] must keep its old value while the still-active
+    #     lanes receive the broadcast; with lane 0 active it must be written.
+    #     vreg20 (x20) is untouched by every earlier section.
+    # ------------------------------------------------------------------
+    li   x20, 0x5A5A5A5A
+    li   a5, 0xFE
+    .insn r 0x0B, 0, 0x00, x0, a5, x0      # VSETMASK: lane 0 INACTIVE
+    li   a0, 0x12345678
+    .insn r 0x0B, 0, 0x01, x20, a0, x0     # VBCAST vreg20 <- a0 (active lanes)
+    li   a5, 0x5A5A5A5A
+    bne  x20, a5, fail                      # lane 0 inactive -> x20 unchanged
+    li   a6, 1
+    .insn r 0x0B, 0, 0x21, a0, x20, a6     # VLANERD lane1 vreg20
+    li   a5, 0x12345678
+    bne  a0, a5, fail                       # active lane really got the value
+
+    li   a5, 0xFF
+    .insn r 0x0B, 0, 0x00, x0, a5, x0      # VSETMASK: all lanes active again
+    li   a0, 0x0BADF00D
+    .insn r 0x0B, 0, 0x01, x20, a0, x0     # VBCAST vreg20 <- a0
+    li   a5, 0x0BADF00D
+    bne  x20, a5, fail                      # lane 0 active -> x20 written
 
     # ------------------------------------------------------------------
     # all checks passed

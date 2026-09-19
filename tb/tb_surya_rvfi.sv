@@ -15,8 +15,15 @@
 //       decode-verified against the raw compressed bits instead).
 //   (e) on a store, rvfi_mem_wmask/addr/wdata reflect the committed write
 //       (cross-checked against the DUT's own dmem write bus at commit time).
-// A NEGATIVE-CONTROL knob (+NEGCTRL=1) deliberately corrupts the expected
-// order so the checker MUST fail — proving the checks are load-bearing.
+//   (f) on a load, rvfi_mem_addr is the aligned base word and rvfi_mem_rmask
+//       names exactly the bytes OF THAT WORD the load reads. The expected
+//       values are recomputed independently from the retired instruction
+//       (effective address = rvfi_rs1_rdata + immI, width from funct3), so
+//       this does not just echo the core's own mask back at it.
+// NEGATIVE-CONTROL knobs prove each check is load-bearing:
+//   +NEGCTRL=1 corrupts the expected order      -> (a) must fail
+//   +NEGCTRL=2 corrupts the expected store addr -> (e) must fail
+//   +NEGCTRL=3 corrupts the expected load rmask -> (f) must fail
 // ============================================================================
 `timescale 1ns/1ps
 
@@ -33,7 +40,16 @@ module tb_surya_rvfi;
   );
 
   string  imem_file; integer i, errors = 0, checked = 0, stores_checked = 0;
+  integer loads_checked = 0, a_prints = 0;
   integer negctrl = 0;
+
+  // ---- independent instruction decode used by check (f) ---------------------
+  function automatic logic is_load_insn(input logic [31:0] insn);
+    is_load_insn = (insn[6:0] == 7'b0000011);          // OP-LOAD
+  endfunction
+  function automatic logic [31:0] immi_of(input logic [31:0] insn);
+    immi_of = {{20{insn[31]}}, insn[31:20]};           // I-type immediate
+  endfunction
   initial begin
     if (!$value$plusargs("IMEM=%s", imem_file)) begin $display("FATAL no +IMEM"); $finish; end
     if ($value$plusargs("NEGCTRL=%d", negctrl)) ;  // optional negative-control knob
@@ -70,9 +86,14 @@ module tb_surya_rvfi;
     if (!rst && `R(valid)) begin
       checked = checked + 1;
 
-      // (a) order contiguous, +1 each retire.
+      // (a) order contiguous, +1 each retire. Once the order stream is broken
+      //     every later retire mismatches too, so print only the first few and
+      //     keep counting the rest — the verdict still uses the full count.
       if (`R(order) !== expect_order) begin
-        $display("[RVFI] FAIL(a): order=%0d exp=%0d", `R(order), expect_order);
+        if (a_prints < 5) begin
+          $display("[RVFI] FAIL(a): order=%0d exp=%0d", `R(order), expect_order);
+          a_prints = a_prints + 1;
+        end
         errors = errors + 1;
       end
       // NEGATIVE CONTROL: perturb the expected next order so (a) must fail.
@@ -140,6 +161,34 @@ module tb_surya_rvfi;
         end
         seen_wr <= 1'b0;  // consume this write record
       end
+
+      // (f) load: recompute the effective address and the byte lanes this load
+      //     actually reads, straight from the retired instruction, and require
+      //     the RVFI report to match. A load that starts part-way into the
+      //     word reads bytes [off .. off+width-1] of the base word, so the
+      //     mask is (width-mask << off) truncated to the base word; a word- or
+      //     halfword-granular approximation gets offsets 1..3 wrong.
+      if (`R(mem_rmask) != 4'd0 || is_load_insn(`R(insn))) begin
+        logic [31:0] eff; logic [1:0] off; logic [3:0] exp_rmask;
+        loads_checked = loads_checked + 1;
+        eff = `R(rs1_rdata) + immi_of(`R(insn));
+        off = eff[1:0];
+        case (`R(insn)[13:12])          // funct3[1:0]: 0=byte 1=half 2=word
+          2'd0: exp_rmask = (4'b0001 << off);
+          2'd1: exp_rmask = (8'b0000_0011 << off);
+          default: exp_rmask = (8'b0000_1111 << off);
+        endcase
+        // negctrl==3 perturbs the expectation so (f) MUST fail.
+        if (negctrl == 3) exp_rmask = exp_rmask ^ 4'b0001;
+        if (`R(mem_addr) !== {eff[31:2], 2'b00}) begin
+          $display("[RVFI] FAIL(f): load addr %08x != aligned eff %08x (order %0d)",
+                   `R(mem_addr), {eff[31:2], 2'b00}, `R(order)); errors = errors + 1;
+        end
+        if (`R(mem_rmask) !== exp_rmask) begin
+          $display("[RVFI] FAIL(f): load rmask %b != expected %b (insn %08x eff %08x, order %0d)",
+                   `R(mem_rmask), exp_rmask, `R(insn), eff, `R(order)); errors = errors + 1;
+        end
+      end
     end
   end
 
@@ -147,10 +196,11 @@ module tb_surya_rvfi;
   always @(posedge clk) begin
     if (!rst) cycle <= cycle + 1;
     if (tohost_we) begin
-      $display("[RVFI] retires checked=%0d, stores_checked=%0d, errors=%0d",
-               checked, stores_checked, errors);
+      $display("[RVFI] retires checked=%0d, stores_checked=%0d, loads_checked=%0d, errors=%0d",
+               checked, stores_checked, loads_checked, errors);
       $display("[RVFI] tohost=0x%08x", tohost);
-      if (errors == 0 && tohost == 32'd1 && checked > 0 && stores_checked > 0)
+      if (errors == 0 && tohost == 32'd1 && checked > 0 && stores_checked > 0
+          && loads_checked > 0)
         $display("RVFI: PASS");
       else
         $display("RVFI: FAIL");

@@ -97,6 +97,36 @@ br_ok:
     bne  t3, t4, fail
 
     # ------------------------------------------------------------------
+    # (2b) byte/half/word loads at NON-ZERO byte offsets, including two that
+    #      straddle a word boundary (the core's 2-beat misaligned path).
+    #      Besides checking the loaded data these are what drives RVFI check
+    #      (f) in tb_surya_rvfi: a word-granular mem_rmask gets exactly these
+    #      offsets wrong.  t1 still holds 0x8000_0000.
+    # ------------------------------------------------------------------
+    li   t2, 0x44332211
+    sw   t2, 16(t1)                 # bytes 16..19 = 11 22 33 44
+    li   t2, 0x000000AB
+    sw   t2, 20(t1)                 # byte 20 = AB
+    lbu  t3, 17(t1)                 # byte at offset 1
+    li   t4, 0x22
+    bne  t3, t4, fail
+    lbu  t3, 19(t1)                 # byte at offset 3
+    li   t4, 0x44
+    bne  t3, t4, fail
+    lhu  t3, 17(t1)                 # half at offset 1 -> bytes 1,2
+    li   t4, 0x3322
+    bne  t3, t4, fail
+    lhu  t3, 18(t1)                 # half at offset 2 -> bytes 2,3
+    li   t4, 0x4433
+    bne  t3, t4, fail
+    lhu  t3, 19(t1)                 # half at offset 3 -> straddles into 0x14
+    li   t4, 0xAB44
+    bne  t3, t4, fail
+    lw   t3, 17(t1)                 # word at offset 1 -> straddles into 0x14
+    li   t4, 0xAB443322
+    bne  t3, t4, fail
+
+    # ------------------------------------------------------------------
     # (3) capability ID window == 0x53550001
     # ------------------------------------------------------------------
     lw   t1, 4(t0)

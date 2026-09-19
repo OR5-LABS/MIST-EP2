@@ -27,7 +27,16 @@ jobs:
           echo "RISCV_TC=$HOME/rvtc" >> "$GITHUB_ENV"
           echo "$HOME/rvtc" >> "$GITHUB_PATH"
 
+      - name: Official riscv-tests (rv32ui / rv32um / rv32ua / rv32uc)
+        # Vendored under third_party/riscv-tests; built with third_party/env and
+        # run on surya_core inside tb/surya_isa_soc.sv. Needs no extra packages
+        # beyond the iverilog + RISC-V GCC installed above.
+        run: bash run_isa.sh
+
       - name: Run tests
+        # run_tests.sh runs every top-level script (build.sh, run_debug.sh,
+        # run_isa.sh, run_rvfi.sh) and compares exit codes and PASS/FAIL
+        # verdict-line counts with tests/expected.txt.
         run: bash run_tests.sh
 
       - name: Upload logs
@@ -35,4 +44,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: test-logs
-          path: build/test-logs/
+          path: |
+            build/test-logs/
+            build/logs/
+            build/isa/*.run.log

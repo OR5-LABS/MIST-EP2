@@ -1,63 +1,68 @@
-<p align="center"><a href="https://or5.org"><img src="assets/or5-logo.png" alt="OR5 Labs" width="120"></a></p>
+# Surya design notes
 
-# Surya
+These notes describe what `rtl/surya_core.sv` and `rtl/surya_soc.sv` actually
+implement. Where they disagree with the code, the code and the tests are
+authoritative.
 
-**SIMT (GPU-class) RV32IM core**. Part of the OR5 Labs AstraV core family.
+## Control FSM
 
-[![CI](https://github.com/OR5-LABS/surya/actions/workflows/ci.yml/badge.svg)](https://github.com/OR5-LABS/surya/actions/workflows/ci.yml)
+Surya is not pipelined. One instruction is in flight at a time and a small FSM
+walks it through its beats:
 
-> **Status: research prototype.** It builds and passes its own self-checking simulations (see [Test status](#test-status)). It has not been through architectural compliance testing, formal verification or silicon, and is not yet production-ready.
-
-## Purpose
-
-The family's GPU-style core: one instruction stream driving eight predicated integer lanes.
-
-| | |
+| State | What happens |
 |---|---|
-| ISA | RV32IM + Zicsr + custom SIMT instructions |
-| Specialty | SIMT execution for data-parallel kernels. |
-| License | MIT |
+| `S_FETCH` | latch `pc` into `pc_q`; decompress the halfword at `pc`. A 16-bit instruction is expanded and `instr_len` becomes 2; an aligned 32-bit word is taken whole with `instr_len` 4; a 32-bit instruction straddling two words goes to `S_FETCH2` |
+| `S_FETCH2` | fetch the next word and assemble the high half of a straddling instruction |
+| `S_EXEC` | single-cycle work (ALU, branch, aligned load/store, SIMT ops) commits here |
+| `S_MEM2` | second bus beat of a misaligned load/store; commits here |
+| `S_MDWAIT` | wait for `gandiva_muldiv` to raise `done`, then commit |
+| `S_AMO_LD` / `S_AMO_ST` | read beat and write-back beat of `LR.W` / `SC.W` / `AMO*.W` |
+| `S_DEBUG` | only under `-DRISCV_DEBUG`: parked in debug mode servicing abstract GPR accesses |
 
-## Microarchitecture
+Every path funnels through one `commit()` task, which updates the PC, performs
+the scalar writeback, performs the per-lane vector writes, and drives both the
+retire trace and the RVFI channel. That is why exactly one instruction retires
+per `rvfi_valid` and why a single in-order RVFI channel is complete.
 
-- Multi-cycle scalar/control core (lane 0) owns the PC, branches and loads/stores.
-- 8 identical integer ALU lanes execute the same op on their own operands; an active mask predicates commits.
+## SIMT execute stage
 
-## Build and test
+`N_LANES = 8` `surya_lane` instances are purely combinational and all run the
+same decoded `vop` on their own operands each cycle. Lane 0's "vector register
+file" *is* the architectural `xregs`, so a broadcast moves a scalar into the
+lanes and a reduction moves a vector result back into a scalar. Lanes 1..7 have
+private `vregs[lane][0:31]`.
 
-Requirements: Icarus Verilog 12, Python 3 (with `numpy` for the FPU vectors), and a RISC-V GCC. Scripts look for `riscv-none-elf-gcc` on `PATH`, or in the directory given by `RISCV_TC`. On Ubuntu, `gcc-riscv64-unknown-elf` works once aliased to the `riscv-none-elf-` prefix (see `.github/workflows/ci.yml`).
+`lanemask` predicates commits: a lane writes its result only when its bit is
+set. That includes lane 0 — a masked-off lane 0 must not write `x[rd]`, which
+is what the `(F)` block of `programs/surya_simt8.S` checks.
 
-```bash
-./run_tests.sh             # run every test and compare with tests/expected.txt
-./run_tests.sh --baseline  # re-record the baseline after an intended change
-```
+Divergence uses a depth-4 mask stack. `VLT` pushes the current mask and narrows
+it to the lanes below the threshold; `VELSE` activates `parent & ~current`;
+`VPOP` restores the parent and pops. The stack saturates: a 5th nested push
+changes the mask without saving the parent, so that nesting level cannot
+reconverge correctly (see README, Known limitations).
 
-`run_tests.sh` compares each script's exit code and PASS/FAIL verdict counts with the recorded baseline, because most testbenches end with `$finish` and exit 0 even on failure. Some tests include deliberate negative controls, so a baseline can contain expected FAIL lines.
+## Memory
 
-## Test status
+`surya_soc` maps IMEM at 0, a read-only capability-ID window at `0x1000_0000`,
+the tohost verdict word at `0x2000_0000` and DRAM at `0x8000_0000`. The data
+port can read IMEM but not write it.
 
-Recorded in an Ubuntu 24.04 container (Icarus Verilog 12, GCC 13.2 for RISC-V) on 19 September 2026.
+Misaligned data accesses are handled in hardware. `be_win` is an 8-byte
+byte-enable window shifted by the effective address offset: beat 0 drives
+`be_win[3:0]` at the aligned base word, beat 1 (`S_MEM2`) drives `be_win[7:4]`
+at base+4. Loads reassemble `{word1, word0} >> off*8` and then width-extract.
+The same `be_win[3:0]` is what the RVFI port reports as `mem_rmask`/`mem_wmask`,
+so the reported mask always names the bytes of the base word the access really
+touches.
 
-| Script | Exit | PASS lines | FAIL lines | Result |
-|---|---|---|---|---|
-| `build.sh` | 0 | 2 | 0 | Pass (baseline) |
-| `run_debug.sh` | 0 | 1 | 0 | Pass (baseline) |
-| `run_rvfi.sh` | 0 | 1 | 0 | Pass (baseline) |
+`tb/surya_isa_soc.sv` is a second, test-only SoC around the same core: one
+unified read/write RAM from 0 plus the same tohost word. The official
+riscv-tests keep code and data in one writable image, which `surya_soc` cannot
+host.
 
-## Known limitations
+## What is not there
 
-- Integer lanes only; no graphics or floating-point pipeline.
-- No riscv-arch-test (RISCOF) results, riscv-formal proofs, coverage data, FPGA timing closure or ASIC results are published yet.
-
-## Vendored dependencies
-
-- Stateless datapath leaf cells from the AstraV-era Gandiva (ALU, multiply/divide, register file, immediate generator and related packages) are vendored in `shared/gandiva/rtl/`. They are an older snapshot and are **not** kept in sync with [OR5-LABS/gandiva](https://github.com/OR5-LABS/gandiva).
-- Common test programs, linker script and `bin2hex.py` from the AstraV tree are vendored in `shared/sw/`.
-
-## The AstraV family
-
-See [or5.org](https://or5.org) and the other OR5-LABS repositories. Each core has a distinct role; pick the one whose purpose matches your workload.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+No CSRs, no traps, no interrupts, no privilege levels, no MMU, no caches. The
+SYSTEM opcode is decoded as a NOP, and so is any unrecognised encoding. See the
+README's Known limitations for the consequences.

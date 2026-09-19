@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
 # Build & run the Surya RVFI retirement-interface testbench under Icarus Verilog.
-#   bash run_rvfi.sh            # normal: expect "RVFI: PASS"
-#   bash run_rvfi.sh negctrl    # negative control: expect "RVFI: FAIL"
+#   bash run_rvfi.sh            # checker must PASS, then BOTH negative controls
+#                               # must FAIL; the script exits non-zero if any
+#                               # outcome is wrong
+#   bash run_rvfi.sh negctrl    # order-check control only:      expect "RVFI: FAIL"
+#   bash run_rvfi.sh negstore   # store-check control only:      expect "RVFI: FAIL"
+#   bash run_rvfi.sh negload    # load-rmask-check control only: expect "RVFI: FAIL"
 set -euo pipefail
 cd "$(dirname "$0")"
+. tests/verdict.sh
 IVL="${IVERILOG:-iverilog}"; VVP="${VVP:-vvp}"
 G=shared/gandiva/rtl
 TC="${RISCV_TC:-$(dirname "$(command -v riscv-none-elf-gcc || echo /opt/riscv/bin/riscv-none-elf-gcc)")}"
 GCC="$TC/riscv-none-elf-gcc"; OBJCOPY="$TC/riscv-none-elf-objcopy"
-mkdir -p sim programs/build
+mkdir -p sim programs/build build/logs
 
 # (re)build the smoke program the TB drives.
 "$GCC" -march=rv32im_zicsr -mabi=ilp32 -nostdlib -nostartfiles -Wl,--no-relax \
@@ -18,14 +23,44 @@ python shared/sw/bin2hex.py programs/build/surya_smoke.bin programs/build/surya_
 
 echo "Building Surya RVFI testbench..."
 # gandiva_rvc.sv IS required (surya_core instantiates gandiva_rvc for RV32C fetch).
-"$IVL" -g2012 -I "$G" -I rtl -o sim/tb_surya_rvfi \
+build_sim build/logs/rvfi-iverilog.log \
+  "$IVL" -g2012 -I "$G" -I rtl -o sim/tb_surya_rvfi \
   "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_muldiv.sv" \
   "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
-  rtl/surya_core.sv rtl/surya_soc.sv tb/tb_surya_rvfi.sv \
-  2>&1 | grep -viE "sorry|warning" || true
+  rtl/surya_core.sv rtl/surya_soc.sv tb/tb_surya_rvfi.sv
 
-ARG=""
-if [ "${1:-}" = "negctrl" ]; then ARG="+NEGCTRL=1"; fi   # corrupt order check (a)
-if [ "${1:-}" = "negstore" ]; then ARG="+NEGCTRL=2"; fi  # corrupt store check (e)
-echo "Running Surya RVFI checker ${ARG}..."
-"$VVP" sim/tb_surya_rvfi +IMEM="$(pwd)/programs/build/surya_smoke.hex" $ARG
+HEX="$(pwd)/programs/build/surya_smoke.hex"
+
+case "${1:-}" in
+  negctrl)   # corrupt order check (a)
+    echo "Running Surya RVFI checker (+NEGCTRL=1, expecting RVFI: FAIL)..."
+    sim_expect_fail build/logs/rvfi-negctrl.log '^RVFI: FAIL' \
+      "$VVP" sim/tb_surya_rvfi "+IMEM=$HEX" +NEGCTRL=1
+    exit 0 ;;
+  negstore)  # corrupt store check (e)
+    echo "Running Surya RVFI checker (+NEGCTRL=2, expecting RVFI: FAIL)..."
+    sim_expect_fail build/logs/rvfi-negstore.log '^RVFI: FAIL' \
+      "$VVP" sim/tb_surya_rvfi "+IMEM=$HEX" +NEGCTRL=2
+    exit 0 ;;
+  negload)   # corrupt load-rmask check (f)
+    echo "Running Surya RVFI checker (+NEGCTRL=3, expecting RVFI: FAIL)..."
+    sim_expect_fail build/logs/rvfi-negload.log '^RVFI: FAIL' \
+      "$VVP" sim/tb_surya_rvfi "+IMEM=$HEX" +NEGCTRL=3
+    exit 0 ;;
+esac
+
+echo "Running Surya RVFI checker..."
+sim_expect_pass build/logs/rvfi.log '^RVFI: PASS$' \
+  "$VVP" sim/tb_surya_rvfi "+IMEM=$HEX"
+
+echo "Running Surya RVFI order-check negative control (+NEGCTRL=1, expecting RVFI: FAIL)..."
+sim_expect_fail build/logs/rvfi-negctrl.log '^RVFI: FAIL' \
+  "$VVP" sim/tb_surya_rvfi "+IMEM=$HEX" +NEGCTRL=1
+
+echo "Running Surya RVFI store-check negative control (+NEGCTRL=2, expecting RVFI: FAIL)..."
+sim_expect_fail build/logs/rvfi-negstore.log '^RVFI: FAIL' \
+  "$VVP" sim/tb_surya_rvfi "+IMEM=$HEX" +NEGCTRL=2
+
+echo "Running Surya RVFI load-rmask negative control (+NEGCTRL=3, expecting RVFI: FAIL)..."
+sim_expect_fail build/logs/rvfi-negload.log '^RVFI: FAIL' \
+  "$VVP" sim/tb_surya_rvfi "+IMEM=$HEX" +NEGCTRL=3

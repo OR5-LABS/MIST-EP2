@@ -2,7 +2,7 @@
 // surya_soc.sv — "Surya" (the Sun): AstraV's SIMT / GPGPU-class SoC.
 //
 // This top now instantiates the DISTINCT surya_core (its own multi-cycle
-// RV32IM control core with a genuine 4-lane SIMT execute stage) — NOT
+// RV32IM control core with a genuine 8-lane SIMT execute stage) — NOT
 // gandiva_core. The SIMT capability lives INSIDE the pipeline as custom-0
 // instructions (VSETMASK / VBCAST / VLANEW / VADD..VMUL / VREDSUM / VLANERD),
 // so data-parallel execution is real in-pipeline work, not an MMIO peripheral.

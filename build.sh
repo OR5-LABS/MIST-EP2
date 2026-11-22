@@ -15,7 +15,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 
 ACTION="${1:-sim}"
-G=shared/gandiva/rtl
+G=shared/three_sipp_esr/rtl
 VERILATOR="${VERILATOR:-verilator}"
 IVL="${IVERILOG:-iverilog}"
 VVP="${VVP:-vvp}"

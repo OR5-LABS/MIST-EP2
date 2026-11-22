@@ -159,8 +159,8 @@ mist_ep2/
 │   ├── mist_ep2_core.sv           # Top-level RV32IMAC core with 8 SIMT lanes
 │   ├── mist_ep2_soc.sv            # Reference SoC with Harvard memories
 │   └── mist_ep2_pkg.sv            # Encodings, types, and SIMT constants
-├── shared/                     # Shared Gandiva datapath cells (UNTOUCHED)
-│   ├── gandiva/rtl/            # ALU, MULDIV, Register File, ImmGen
+├── shared/                     # Shared Three-SIPP-ESR datapath cells (UNTOUCHED)
+│   ├── three_sipp_esr/rtl/            # ALU, MULDIV, Register File, ImmGen
 │   └── sw/                     # Shared crt0 and linker scripts
 ├── bench/                      # Verilator Bare-Metal Benchmarking Framework
 │   ├── verilator/              # Cycle-accurate bench_top wrapper & C++ harness

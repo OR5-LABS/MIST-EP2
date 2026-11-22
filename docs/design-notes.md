@@ -1,12 +1,12 @@
-# Surya design notes
+# MIST-EP2 design notes
 
-These notes describe what `rtl/surya_core.sv` and `rtl/surya_soc.sv` actually
+These notes describe what `rtl/mist_ep2_core.sv` and `rtl/mist_ep2_soc.sv` actually
 implement. Where they disagree with the code, the code and the tests are
 authoritative.
 
 ## Control FSM
 
-Surya is not pipelined. One instruction is in flight at a time and a small FSM
+MIST-EP2 is not pipelined. One instruction is in flight at a time and a small FSM
 walks it through its beats:
 
 | State | What happens |
@@ -26,7 +26,7 @@ per `rvfi_valid` and why a single in-order RVFI channel is complete.
 
 ## SIMT execute stage
 
-`N_LANES = 8` `surya_lane` instances are purely combinational and all run the
+`N_LANES = 8` `mist_ep2_lane` instances are purely combinational and all run the
 same decoded `vop` on their own operands each cycle. Lane 0's "vector register
 file" *is* the architectural `xregs`, so a broadcast moves a scalar into the
 lanes and a reduction moves a vector result back into a scalar. Lanes 1..7 have
@@ -34,7 +34,7 @@ private `vregs[lane][0:31]`.
 
 `lanemask` predicates commits: a lane writes its result only when its bit is
 set. That includes lane 0 — a masked-off lane 0 must not write `x[rd]`, which
-is what the `(F)` block of `programs/surya_simt8.S` checks.
+is what the `(F)` block of `programs/mist_ep2_simt8.S` checks.
 
 Divergence uses a depth-4 mask stack. `VLT` pushes the current mask and narrows
 it to the lanes below the threshold; `VELSE` activates `parent & ~current`;
@@ -44,7 +44,7 @@ reconverge correctly (see README, Known limitations).
 
 ## Memory
 
-`surya_soc` maps IMEM at 0, a read-only capability-ID window at `0x1000_0000`,
+`mist_ep2_soc` maps IMEM at 0, a read-only capability-ID window at `0x1000_0000`,
 the tohost verdict word at `0x2000_0000` and DRAM at `0x8000_0000`. The data
 port can read IMEM but not write it.
 
@@ -56,9 +56,9 @@ The same `be_win[3:0]` is what the RVFI port reports as `mem_rmask`/`mem_wmask`,
 so the reported mask always names the bytes of the base word the access really
 touches.
 
-`tb/surya_isa_soc.sv` is a second, test-only SoC around the same core: one
+`tb/mist_ep2_isa_soc.sv` is a second, test-only SoC around the same core: one
 unified read/write RAM from 0 plus the same tohost word. The official
-riscv-tests keep code and data in one writable image, which `surya_soc` cannot
+riscv-tests keep code and data in one writable image, which `mist_ep2_soc` cannot
 host.
 
 ## What is not there

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ============================================================================
-# run_isa.sh — build & run the OFFICIAL riscv-tests ISA suites on Surya.
+# run_isa.sh — build & run the OFFICIAL riscv-tests ISA suites on MIST-EP2.
 # Uses cycle-accurate Verilator for rapid execution.
 # ============================================================================
 set -uo pipefail
@@ -52,33 +52,33 @@ ONLY=""
 if [ "${1:-}" = "-t" ]; then shift; ONLY="$*"; elif [ $# -gt 0 ]; then SUITES="$*"; fi
 
 SKIP_SUITES=(
-  "rv32mi|the machine-mode suite needs CSRs (mtvec/mepc/mcause/mstatus), MRET and taken exceptions; surya_core decodes the whole SYSTEM opcode as a NOP and has no trap machinery (rtl/surya_core.sv, 'OP_SYSTEM: ;  // treat as nop')"
-  "rv32si|supervisor suite: Surya implements neither S-mode nor virtual memory"
-  "rv32uf rv32ud|Surya has no floating-point unit (integer SIMT lanes only)"
-  "rv32uzb* rv32uzicond|Surya implements no bit-manipulation or Zicond extensions"
+  "rv32mi|the machine-mode suite needs CSRs (mtvec/mepc/mcause/mstatus), MRET and taken exceptions; mist_ep2_core decodes the whole SYSTEM opcode as a NOP and has no trap machinery (rtl/mist_ep2_core.sv, 'OP_SYSTEM: ;  // treat as nop')"
+  "rv32si|supervisor suite: MIST-EP2 implements neither S-mode nor virtual memory"
+  "rv32uf rv32ud|MIST-EP2 has no floating-point unit (integer SIMT lanes only)"
+  "rv32uzb* rv32uzicond|MIST-EP2 implements no bit-manipulation or Zicond extensions"
 )
 
-echo "Building Surya ISA-compliance simulation (surya_core + surya_isa_soc)..."
-if [ ! -x sim/Vtb_surya_isa ]; then
+echo "Building MIST-EP2 ISA-compliance simulation (mist_ep2_core + mist_ep2_isa_soc)..."
+if [ ! -x sim/Vtb_mist_ep2_isa ]; then
   $VERILATOR --binary --timing -Wno-lint -Wno-UNOPTFLAT -Wno-fatal \
     -I"$G" -Irtl \
     "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_muldiv.sv" \
     "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
-    rtl/surya_core.sv tb/surya_isa_soc.sv tb/tb_surya_isa.sv \
-    --top-module tb_surya_isa -o "$(pwd)/sim/Vtb_surya_isa" > "$BUILD/verilator_build.log" 2>&1 || true
+    rtl/mist_ep2_core.sv tb/mist_ep2_isa_soc.sv tb/tb_mist_ep2_isa.sv \
+    --top-module tb_mist_ep2_isa -o "$(pwd)/sim/Vtb_mist_ep2_isa" > "$BUILD/verilator_build.log" 2>&1 || true
 fi
 
 SIM_RUNNER=""
-if [[ -x sim/Vtb_surya_isa ]]; then
-  SIM_RUNNER="./sim/Vtb_surya_isa"
+if [[ -x sim/Vtb_mist_ep2_isa ]]; then
+  SIM_RUNNER="./sim/Vtb_mist_ep2_isa"
 else
   echo "Verilator binary not found, falling back to Icarus..."
-  "$IVL" -g2012 -I "$G" -I rtl -o sim/tb_surya_isa \
+  "$IVL" -g2012 -I "$G" -I rtl -o sim/tb_mist_ep2_isa \
     "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_muldiv.sv" \
     "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
-    rtl/surya_core.sv tb/surya_isa_soc.sv tb/tb_surya_isa.sv \
+    rtl/mist_ep2_core.sv tb/mist_ep2_isa_soc.sv tb/tb_mist_ep2_isa.sv \
     > "$BUILD/iverilog.log" 2>&1
-  SIM_RUNNER="$VVP sim/tb_surya_isa"
+  SIM_RUNNER="$VVP sim/tb_mist_ep2_isa"
 fi
 
 pass=0; fail=0; failed=""
@@ -132,7 +132,7 @@ for e in "${SKIP_SUITES[@]}"; do
 done
 
 echo "========================================================================"
-echo "Surya official riscv-tests: $pass passed, $fail failed of $((pass+fail))"
+echo "MIST-EP2 official riscv-tests: $pass passed, $fail failed of $((pass+fail))"
 if [ -n "$failed" ]; then
   echo "FAILING:$failed"
   exit 1

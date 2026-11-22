@@ -77,16 +77,16 @@ VERILATOR_SV := \
     shared/gandiva/rtl/gandiva_muldiv.sv \
     shared/gandiva/rtl/gandiva_immgen.sv \
     shared/gandiva/rtl/gandiva_rvc.sv \
-    rtl/surya_core.sv \
+    rtl/mist_ep2_core.sv \
     bench/verilator/bench_top.sv
 
 VERILATOR_CPP := verilator/main.cpp
 
 SIM_BIN := $(V_BUILD_DIR)/Vbench_top
 
-.PHONY: verilator verilator-surya
+.PHONY: verilator verilator-mist_ep2
 verilator: $(SIM_BIN)
-verilator-surya: $(SIM_BIN)
+verilator-mist_ep2: $(SIM_BIN)
 
 $(SIM_BIN): $(VERILATOR_SV:%=$(ROOT_DIR)/%) $(BENCH_DIR)/$(VERILATOR_CPP) | $(SIM_DIR)
 	@echo "[VERILATOR] Building MIST-EP2 simulation model..."

@@ -14,7 +14,7 @@ vendored unmodified. Only what `run_isa.sh` actually builds is kept:
 | `riscv-tests/isa/macros/scalar/test_macros.h` | the `TEST_*` assertion macros |
 | `riscv-tests/LICENSE` | upstream 3-clause BSD license |
 
-Nothing under `riscv-tests/` is edited. The suites Surya cannot run are not
+Nothing under `riscv-tests/` is edited. The suites MIST-EP2 cannot run are not
 deleted — they are simply not vendored, and `run_isa.sh` prints them as
 skipped with the reason.
 
@@ -23,6 +23,6 @@ skipped with the reason.
 `env/riscv_test.h` and `env/link.ld` are **OR5 Labs originals** (MIT, like the
 rest of this repository), not vendored code. They replace the upstream
 `riscv-tests/env/p` environment, which needs CSRs, `mtvec` and an `ecall` trap
-handler that Surya does not implement. See the comment at the top of
+handler that MIST-EP2 does not implement. See the comment at the top of
 `env/riscv_test.h` for the entry point, tohost address and trap-vector
 decisions.

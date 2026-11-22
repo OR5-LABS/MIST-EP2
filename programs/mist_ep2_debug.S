@@ -1,7 +1,7 @@
 # ============================================================================
-# surya_debug.S — tiny program for the Surya RISC-V Debug-Module testbench.
+# mist_ep2_debug.S — tiny program for the MIST-EP2 RISC-V Debug-Module testbench.
 #
-# The TB (tb_surya_debug.sv) drives surya_core's debug hooks directly:
+# The TB (tb_mist_ep2_debug.sv) drives mist_ep2_core's debug hooks directly:
 #   * lets the program spin in `loop`, incrementing x5 (t0) each pass,
 #   * asserts haltreq mid-run  -> core parks in debug mode (dpc inside loop),
 #   * abstract-READs x5        -> confirms a sane, nonzero counter value,

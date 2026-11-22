@@ -1,7 +1,7 @@
 /* ============================================================================
- * mist_ep2_io.h — Hardware I/O macros for Surya bare-metal benchmarks.
+ * mist_ep2_io.h — Hardware I/O macros for MIST-EP2 bare-metal benchmarks.
  *
- * Surya RV32IMAC SIMT processor core.
+ * MIST-EP2 RV32IMAC SIMT processor core.
  * Hardware addresses used:
  *   0x2000_0000  tohost       — benchmark control / status mailbox
  *   0x0200_BFF8  mtime (lo)   — 64-bit hardware CLINT timer low 32 bits

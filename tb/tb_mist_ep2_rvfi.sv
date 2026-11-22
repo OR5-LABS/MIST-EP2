@@ -1,10 +1,10 @@
 // ============================================================================
-// tb_surya_rvfi.sv — self-checking RVFI testbench for the Surya SIMT core.
-//   vvp sim/tb_surya_rvfi +IMEM=programs/build/surya_smoke.hex
+// tb_mist_ep2_rvfi.sv — self-checking RVFI testbench for the MIST-EP2 SIMT core.
+//   vvp sim/tb_mist_ep2_rvfi +IMEM=programs/build/mist_ep2_smoke.hex
 //
-// Surya is a multi-cycle FSM that retires exactly ONE instruction per commit(),
+// MIST-EP2 is a multi-cycle FSM that retires exactly ONE instruction per commit(),
 // so it exposes a single in-order RVFI channel. This TB drives a real program
-// (the surya smoke: scalar RV32IM + loads/stores/branches/muldiv + SIMT ops)
+// (the mist_ep2 smoke: scalar RV32IM + loads/stores/branches/muldiv + SIMT ops)
 // and asserts the core riscv-formal retirement invariants over hundreds of
 // retirements:
 //   (a) rvfi_order increments by exactly 1 on each rvfi_valid.
@@ -27,13 +27,13 @@
 // ============================================================================
 `timescale 1ns/1ps
 
-module tb_surya_rvfi;
+module tb_mist_ep2_rvfi;
   logic clk = 1'b0; always #5 clk = ~clk;
   logic rst;
   logic [31:0] tohost; logic tohost_we;
   logic        rv; logic [31:0] rpc, rins, rval; logic rwe; logic [4:0] rrd;
 
-  surya_soc dut (
+  mist_ep2_soc dut (
     .clk(clk), .rst(rst), .tohost(tohost), .tohost_we(tohost_we),
     .retire_valid(rv), .retire_pc(rpc), .retire_instr(rins),
     .retire_rd_we(rwe), .retire_rd(rrd), .retire_rd_val(rval)
@@ -65,7 +65,7 @@ module tb_surya_rvfi;
 
   // ---- (e) capture the DUT's committed dmem write so we can compare the RVFI
   //      store report against the ACTUAL bus write. We snapshot the write bus
-  //      whenever surya_core drives a store beat (dmem_we), keyed by the
+  //      whenever mist_ep2_core drives a store beat (dmem_we), keyed by the
   //      aligned word address, and consume it when the store instruction
   //      retires on the RVFI channel.
   logic        seen_wr;

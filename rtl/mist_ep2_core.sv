@@ -1,7 +1,7 @@
 // ============================================================================
-// surya_core.sv — "Surya" (the Sun): AstraV's SIMT / GPGPU-class core.
+// mist_ep2_core.sv — "MIST-EP2" (the Sun): AstraV's SIMT / GPGPU-class core.
 //
-// DISTINCT implementation — this is NOT gandiva_core. Surya is its own
+// DISTINCT implementation — this is NOT gandiva_core. MIST-EP2 is its own
 // non-pipelined (single-instruction-at-a-time, multi-cycle) RV32IM control
 // core fused with a genuine 8-lane SIMT execute stage. Design ideas (SIMT
 // warps, a scalar/control lane driving predicated data-parallel lanes, warp
@@ -40,7 +40,7 @@
 //   VLANERD   f7=0x21 f3=0 : x[rd] <- vregs[rs2[2:0]][rs1] (read one lane vreg)
 //
 // The per-lane arithmetic (VADD..VMUL) is genuinely executed in 8 parallel
-// hardware lanes in the execute stage (surya_lane instances), masked by the
+// hardware lanes in the execute stage (mist_ep2_lane instances), masked by the
 // active mask — this is the core identity, not an MMIO peripheral.
 //
 // Memory / SoC interface matches the family convention (imem + dmem + retire).
@@ -48,11 +48,11 @@
 `include "gandiva_pkg.sv"
 
 // ---------------------------------------------------------------------------
-// surya_lane — ONE SIMT integer datapath lane (combinational).
+// mist_ep2_lane — ONE SIMT integer datapath lane (combinational).
 // Reused N_LANES times in the execute stage. Purely combinational math so the
 // FSM latches results in a single cycle; keeps the lanes truly identical.
 // ---------------------------------------------------------------------------
-module surya_lane
+module mist_ep2_lane
   import gandiva_pkg::*;
 (
   input  logic [2:0]       vop,      // 0 add,1 sub,2 and,3 or,4 xor,5 sll,6 mul
@@ -77,7 +77,7 @@ module surya_lane
 endmodule
 
 
-module surya_core
+module mist_ep2_core
   import gandiva_pkg::*;
 #(
   parameter int unsigned N_LANES = 8
@@ -102,7 +102,7 @@ module surya_core
   output logic [4:0]        retire_rd,
   output logic [XLEN-1:0]   retire_rd_val,
   // -------------------------------------------------------------------------
-  // RVFI retirement port (RISC-V Formal Interface). Single channel: surya is a
+  // RVFI retirement port (RISC-V Formal Interface). Single channel: mist_ep2 is a
   // multi-cycle FSM that retires exactly ONE instruction per commit(), so one
   // in-order channel is complete and correct. Every field is driven from the
   // actual committing instruction (the commit() task), latched so it presents
@@ -378,7 +378,7 @@ module surya_core
   wire [XLEN-1:0] ly [0:7];
   generate
     for (gl = 0; gl < 8; gl = gl + 1) begin : g_lane
-      surya_lane u_lane (.vop(vop), .a(lane_rs1[gl]), .b(lane_rs2[gl]), .y(ly[gl]));
+      mist_ep2_lane u_lane (.vop(vop), .a(lane_rs1[gl]), .b(lane_rs2[gl]), .y(ly[gl]));
     end
   endgenerate
   // convenience aliases for the scalar (lane 0) writeback path
@@ -793,7 +793,7 @@ module surya_core
   // =========================================================================
   // RVFI retirement port.  All fields are latched inside commit() so they
   // present on the same cycle as rvfi_valid (== retire_valid).  Single
-  // in-order channel: surya retires exactly one instruction per commit().
+  // in-order channel: mist_ep2 retires exactly one instruction per commit().
   // =========================================================================
   logic [63:0]     rvfi_order_r;      // order value presented WITH current valid
   logic [63:0]     rvfi_order_ctr;    // free-running next-order counter
@@ -819,7 +819,7 @@ module surya_core
   assign rvfi_valid     = rvfi_valid_r;
   assign rvfi_order     = rvfi_order_r;
   assign rvfi_insn      = rvfi_insn_r;
-  assign rvfi_trap      = 1'b0;        // surya smoke never traps (no exceptions)
+  assign rvfi_trap      = 1'b0;        // mist_ep2 smoke never traps (no exceptions)
   assign rvfi_halt      = 1'b0;
   assign rvfi_intr      = 1'b0;        // no interrupts in this core
   assign rvfi_mode      = 2'b11;       // M-mode

@@ -1,7 +1,7 @@
 // ============================================================================
-// surya_soc.sv — "Surya" (the Sun): AstraV's SIMT / GPGPU-class SoC.
+// mist_ep2_soc.sv — "MIST-EP2" (the Sun): AstraV's SIMT / GPGPU-class SoC.
 //
-// This top now instantiates the DISTINCT surya_core (its own multi-cycle
+// This top now instantiates the DISTINCT mist_ep2_core (its own multi-cycle
 // RV32IM control core with a genuine 8-lane SIMT execute stage) — NOT
 // gandiva_core. The SIMT capability lives INSIDE the pipeline as custom-0
 // instructions (VSETMASK / VBCAST / VLANEW / VADD..VMUL / VREDSUM / VLANERD),
@@ -15,7 +15,7 @@
 // ============================================================================
 `include "gandiva_pkg.sv"
 
-module surya_soc
+module mist_ep2_soc
   import gandiva_pkg::*;
 #(
   parameter int unsigned IMEM_WORDS = 8192,
@@ -43,8 +43,8 @@ module surya_soc
   logic            dmem_re, dmem_we;
   logic [3:0]      dmem_be;
 
-  // ---- DISTINCT SIMT control core (surya_core, NOT gandiva_core) -----------
-  surya_core u_core (
+  // ---- DISTINCT SIMT control core (mist_ep2_core, NOT gandiva_core) -----------
+  mist_ep2_core u_core (
     .clk(clk), .rst(rst),
     .imem_addr(imem_addr), .imem_rdata(imem_rdata),
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we),

@@ -1,6 +1,6 @@
 // ============================================================================
-// tb_surya_isa.sv — testbench that runs ONE official riscv-tests image on the
-// Surya core (via surya_isa_soc's unified RAM) and prints a single verdict:
+// tb_mist_ep2_isa.sv — testbench that runs ONE official riscv-tests image on the
+// MIST-EP2 core (via mist_ep2_isa_soc's unified RAM) and prints a single verdict:
 //
 //   ISA: PASS                      tohost == 1
 //   ISA: FAIL (testnum N)          tohost == (N<<1)|1  (the test's own FAIL)
@@ -9,11 +9,11 @@
 //   ISA: FAIL (timeout)            no tohost write inside MAX_CYCLES
 //
 // run_isa.sh turns that verdict line into the script's exit status.
-//   vvp sim/tb_surya_isa +HEX=<image.hex> [+MAXCYC=<n>] [+TRACE=1]
+//   vvp sim/tb_mist_ep2_isa +HEX=<image.hex> [+MAXCYC=<n>] [+TRACE=1]
 // ============================================================================
 `timescale 1ns/1ps
 
-module tb_surya_isa;
+module tb_mist_ep2_isa;
   localparam int RAM_WORDS = 16384;
 
   logic clk = 1'b0; always #5 clk = ~clk;
@@ -21,7 +21,7 @@ module tb_surya_isa;
   logic [31:0] tohost; logic tohost_we;
   logic        rv; logic [31:0] rpc, rins, rval; logic rwe; logic [4:0] rrd;
 
-  surya_isa_soc #(.RAM_WORDS(RAM_WORDS)) dut (
+  mist_ep2_isa_soc #(.RAM_WORDS(RAM_WORDS)) dut (
     .clk(clk), .rst(rst), .tohost(tohost), .tohost_we(tohost_we),
     .retire_valid(rv), .retire_pc(rpc), .retire_instr(rins),
     .retire_rd_we(rwe), .retire_rd(rrd), .retire_rd_val(rval)

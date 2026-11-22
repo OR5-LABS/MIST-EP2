@@ -154,11 +154,11 @@ make bench
 ## Repository Structure
 
 ```
-surya/
+mist_ep2/
 ├── rtl/                        # Synthesizable SystemVerilog RTL (UNTOUCHED)
-│   ├── surya_core.sv           # Top-level RV32IMAC core with 8 SIMT lanes
-│   ├── surya_soc.sv            # Reference SoC with Harvard memories
-│   └── surya_pkg.sv            # Encodings, types, and SIMT constants
+│   ├── mist_ep2_core.sv           # Top-level RV32IMAC core with 8 SIMT lanes
+│   ├── mist_ep2_soc.sv            # Reference SoC with Harvard memories
+│   └── mist_ep2_pkg.sv            # Encodings, types, and SIMT constants
 ├── shared/                     # Shared Gandiva datapath cells (UNTOUCHED)
 │   ├── gandiva/rtl/            # ALU, MULDIV, Register File, ImmGen
 │   └── sw/                     # Shared crt0 and linker scripts
@@ -167,12 +167,12 @@ surya/
 │   ├── common/                 # Bare-metal runtime (crt0.S, printf.c, bench.ld)
 │   ├── coremark/               # CoreMark 1.0 bare-metal port
 │   ├── dhrystone/              # Dhrystone 2.1 bare-metal port
-│   ├── results/surya/          # Execution logs and performance reports
+│   ├── results/mist_ep2/          # Execution logs and performance reports
 │   └── Makefile                # Benchmark harness build rules
 ├── tb/                         # Simulation testbenches
-│   ├── tb_surya.sv             # Directed self-checking smoke harness
-│   ├── surya_isa_soc.sv        # Berkeley riscv-tests SoC wrapper
-│   └── tb_surya_isa.sv         # Berkeley ISA test driver
+│   ├── tb_mist_ep2.sv             # Directed self-checking smoke harness
+│   ├── mist_ep2_isa_soc.sv        # Berkeley riscv-tests SoC wrapper
+│   └── tb_mist_ep2_isa.sv         # Berkeley ISA test driver
 ├── tests/                      # Regression harnesses and baseline verdicts
 │   └── expected.txt            # Golden verification output reference
 ├── build.sh                    # Verilator-based directed smoke test runner

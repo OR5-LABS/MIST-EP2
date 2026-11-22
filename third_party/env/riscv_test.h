@@ -1,32 +1,32 @@
 // ============================================================================
-// riscv_test.h — Surya bare-metal environment for the official riscv-tests.
+// riscv_test.h — MIST-EP2 bare-metal environment for the official riscv-tests.
 //
 // This file is NOT vendored code: it is an OR5 Labs original (MIT, same as the
 // rest of this repository) that replaces the upstream riscv-tests `env/p`
 // environment. It lives next to the vendored suite so one -I picks both up.
 //
 // Why a custom env: the upstream `p` environment sets up mtvec/mstatus/medeleg
-// and signals PASS/FAIL with `ecall` caught by an M-mode trap handler. Surya
+// and signals PASS/FAIL with `ecall` caught by an M-mode trap handler. MIST-EP2
 // implements no CSRs and takes no traps (SYSTEM decodes as a NOP — see
-// rtl/surya_core.sv), so none of that works here. Instead:
+// rtl/mist_ep2_core.sv), so none of that works here. Instead:
 //
-//   * entry point  : _start in .text.init, linked at 0x0 — Surya resets its PC
-//                    to 0 (there is no RESET_PC parameter on surya_core).
-//   * tohost       : 0x2000_0000, the same verdict word surya_soc watches.
+//   * entry point  : _start in .text.init, linked at 0x0 — MIST-EP2 resets its PC
+//                    to 0 (there is no RESET_PC parameter on mist_ep2_core).
+//   * tohost       : 0x2000_0000, the same verdict word mist_ep2_soc watches.
 //                    PASS stores 1; FAIL stores (TESTNUM<<1)|1.
-//   * trap vector  : none. Surya cannot take a trap, so there is no handler to
+//   * trap vector  : none. MIST-EP2 cannot take a trap, so there is no handler to
 //                    install; a test that relies on trapping is not run (see
 //                    run_isa.sh's skip list and README "Known limitations").
 //
 // Everything is machine mode, which can execute the U-mode test bodies.
 // ============================================================================
-#ifndef _ENV_SURYA_TEST_H
-#define _ENV_SURYA_TEST_H
+#ifndef _ENV_MIST_EP2_TEST_H
+#define _ENV_MIST_EP2_TEST_H
 
 #define TESTNUM gp
 
 // ISA selectors appear as bare leading tokens in the test bodies; they are
-// no-ops here because Surya always executes in a single privilege level.
+// no-ops here because MIST-EP2 always executes in a single privilege level.
 #define RVTEST_RV32U
 #define RVTEST_RV64U
 #define RVTEST_RV32M

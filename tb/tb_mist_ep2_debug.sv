@@ -1,14 +1,14 @@
 // ============================================================================
-// tb_surya_debug.sv — self-checking RISC-V Debug-Module testbench for Surya.
+// tb_mist_ep2_debug.sv — self-checking RISC-V Debug-Module testbench for MIST-EP2.
 //
-// Surya exposes its Debug-Module hooks DIRECTLY on surya_core (dbg_haltreq,
+// MIST-EP2 exposes its Debug-Module hooks DIRECTLY on mist_ep2_core (dbg_haltreq,
 // dbg_resumereq, dbg_halted, dbg_dpc, dbg_cause, and a single-beat abstract
-// GPR access port). This TB therefore instantiates surya_core directly (the
+// GPR access port). This TB therefore instantiates mist_ep2_core directly (the
 // SoC does not wire the debug ports) with a small imem/dram model that mirrors
-// surya_soc's word-indexed IMEM + DRAM @0x8000_0000 + tohost @0x2000_0000.
+// mist_ep2_soc's word-indexed IMEM + DRAM @0x8000_0000 + tohost @0x2000_0000.
 //
 // Sequence (all built on the haltreq path — the primary DM entry):
-//   1. Run the program (programs/build/surya_debug.hex): x5 counts up in a loop.
+//   1. Run the program (programs/build/mist_ep2_debug.hex): x5 counts up in a loop.
 //   2. Assert dbg_haltreq -> confirm dbg_halted, dbg_cause==3 (haltreq),
 //      and dbg_dpc points INSIDE the loop (sane saved PC).
 //   3. Abstract READ x5 -> must be nonzero and < limit (mid-loop counter).
@@ -26,7 +26,7 @@
 // ============================================================================
 `timescale 1ns/1ps
 
-module tb_surya_debug;
+module tb_mist_ep2_debug;
   logic clk = 1'b0; always #5 clk = ~clk;
   logic rst;
 
@@ -57,7 +57,7 @@ module tb_surya_debug;
   logic [31:0] dbg_ar_wdata, dbg_ar_rdata;
   logic        dbg_ar_done;
 
-  surya_core dut (
+  mist_ep2_core dut (
     .clk(clk), .rst(rst),
     .imem_addr(imem_addr), .imem_rdata(imem_rdata),
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we),
@@ -82,7 +82,7 @@ module tb_surya_debug;
   );
 
   // ==========================================================================
-  // Memory model — mirrors surya_soc: word-indexed IMEM @0, DRAM @0x8000_0000,
+  // Memory model — mirrors mist_ep2_soc: word-indexed IMEM @0, DRAM @0x8000_0000,
   // tohost @0x2000_0000. Async reads; sync byte-enabled write to DRAM.
   // ==========================================================================
   localparam int IMEM_WORDS = 8192;
@@ -120,7 +120,7 @@ module tb_surya_debug;
   end
 
   // ==========================================================================
-  // Abstract-access helpers (single-beat handshake against surya_core).
+  // Abstract-access helpers (single-beat handshake against mist_ep2_core).
   // Assert dbg_ar_valid for one cycle; the core services it IN the S_DEBUG
   // state and pulses dbg_ar_done with dbg_ar_rdata valid (for reads).
   // ==========================================================================

@@ -1,25 +1,25 @@
 // ============================================================================
-// surya_isa_soc.sv — compliance SoC used ONLY by run_isa.sh / tb_surya_isa.
+// mist_ep2_isa_soc.sv — compliance SoC used ONLY by run_isa.sh / tb_mist_ep2_isa.
 //
 // The official riscv-tests link their code and their data contiguously into
 // ONE read/write memory, and they signal their verdict by storing to a tohost
-// location. surya_soc keeps IMEM (read-only to the data port) separate from
+// location. mist_ep2_soc keeps IMEM (read-only to the data port) separate from
 // DRAM @0x8000_0000, so it cannot host those images. This SoC wraps the SAME
-// surya_core with a single unified RAM instead:
+// mist_ep2_core with a single unified RAM instead:
 //
 //   0x0000_0000 .. RAM_WORDS*4-1 : unified instruction + data RAM
-//                                  (surya_core resets its PC to 0, so the test
+//                                  (mist_ep2_core resets its PC to 0, so the test
 //                                   image is linked at 0x0 — see compliance/
 //                                   link.ld)
 //   0x2000_0000                  : tohost word (write-only verdict port,
-//                                   same address as surya_soc)
+//                                   same address as mist_ep2_soc)
 //
 // Nothing else about the core changes: the core instance, its port list and
-// its reset behaviour are identical to surya_soc's.
+// its reset behaviour are identical to mist_ep2_soc's.
 // ============================================================================
 `include "gandiva_pkg.sv"
 
-module surya_isa_soc
+module mist_ep2_isa_soc
   import gandiva_pkg::*;
 #(
   parameter int unsigned RAM_WORDS   = 16384,             // 64 KB unified RAM
@@ -45,7 +45,7 @@ module surya_isa_soc
   logic            dmem_re, dmem_we;
   logic [3:0]      dmem_be;
 
-  surya_core u_core (
+  mist_ep2_core u_core (
     .clk(clk), .rst(rst),
     .imem_addr(imem_addr), .imem_rdata(imem_rdata),
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we),

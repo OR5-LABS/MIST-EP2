@@ -1,6 +1,6 @@
-# surya_simt8.S — directed test for the WIDENED 8-lane Surya SIMT datapath.
+# mist_ep2_simt8.S — directed test for the WIDENED 8-lane MIST-EP2 SIMT datapath.
 #
-# Exercises the NEW deepening on top of the DISTINCT surya_core:
+# Exercises the NEW deepening on top of the DISTINCT mist_ep2_core:
 #   * 8 physical SIMT lanes (was 4): 8-bit lanemask + vregs[1:7][*].
 #   * divergent 8-lane predication (VLT threshold split).
 #   * warp-wide REDUCTION TREE across all 8 active lanes (VREDSUM).

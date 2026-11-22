@@ -1,5 +1,5 @@
 // =============================================================================
-// bench_top.sv — Benchmark SoC wrapper for Verilator (Surya SIMT RV32IMAC).
+// bench_top.sv — Benchmark SoC wrapper for Verilator (MIST-EP2 SIMT RV32IMAC).
 // =============================================================================
 `include "gandiva_pkg.sv"
 
@@ -36,7 +36,7 @@ module bench_top
   logic            retire_rd_we;
   logic [4:0]      retire_rd;
 
-  surya_core u_core (
+  mist_ep2_core u_core (
     .clk(clk), .rst(rst),
     .imem_addr(imem_addr), .imem_rdata(imem_rdata),
     .dmem_addr(dmem_addr), .dmem_re(dmem_re), .dmem_we(dmem_we),

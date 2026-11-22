@@ -1,6 +1,6 @@
-# surya_smoke.S — self-check for the Surya SIMT / GPGPU core.
+# mist_ep2_smoke.S — self-check for the MIST-EP2 SIMT / GPGPU core.
 #
-# Exercises the DISTINCT surya_core: its own multi-cycle RV32IM pipeline PLUS
+# Exercises the DISTINCT mist_ep2_core: its own multi-cycle RV32IM pipeline PLUS
 # the in-pipeline 4-lane SIMT custom-0 instructions. Each check jumps to `fail`
 # (stores 2 to tohost) on mismatch; PASS (tohost=1) only if all checks hold.
 #
@@ -29,7 +29,7 @@ _start:
     li   t0, 0x10000000        # capability MMIO base
 
     # ------------------------------------------------------------------
-    # (0) scalar arithmetic sanity (surya_core's own RV32IM datapath)
+    # (0) scalar arithmetic sanity (mist_ep2_core's own RV32IM datapath)
     # ------------------------------------------------------------------
     li   a1, 6
     li   a2, 7
@@ -100,7 +100,7 @@ br_ok:
     # (2b) byte/half/word loads at NON-ZERO byte offsets, including two that
     #      straddle a word boundary (the core's 2-beat misaligned path).
     #      Besides checking the loaded data these are what drives RVFI check
-    #      (f) in tb_surya_rvfi: a word-granular mem_rmask gets exactly these
+    #      (f) in tb_mist_ep2_rvfi: a word-granular mem_rmask gets exactly these
     #      offsets wrong.  t1 still holds 0x8000_0000.
     # ------------------------------------------------------------------
     li   t2, 0x44332211

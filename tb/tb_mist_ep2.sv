@@ -1,5 +1,5 @@
-// tb_surya.sv — smoke testbench for the Surya GPU/GPGPU control SoC.
-//   vvp sim/tb_surya +IMEM=programs/build/surya_smoke.hex
+// tb_mist_ep2.sv — smoke testbench for the MIST-EP2 GPU/GPGPU control SoC.
+//   vvp sim/tb_mist_ep2 +IMEM=programs/build/mist_ep2_smoke.hex
 // tohost == 1 -> PASS, else FAIL.
 //
 // +RESETCHK=1 switches the testbench to a reset-coherence check instead of the
@@ -10,13 +10,13 @@
 // that only the initial block clears is state a real reset never clears.
 // Prints "RESET: PASS" or "RESET: FAIL (...)".
 `timescale 1ns/1ps
-module tb_surya;
+module tb_mist_ep2;
   logic clk = 1'b0; always #5 clk = ~clk;
   logic rst;
   logic [31:0] tohost; logic tohost_we;
   logic rv; logic [31:0] rpc, rins, rval; logic rwe; logic [4:0] rrd;
 
-  surya_soc dut(
+  mist_ep2_soc dut(
     .clk(clk), .rst(rst), .tohost(tohost), .tohost_we(tohost_we),
     .retire_valid(rv), .retire_pc(rpc), .retire_instr(rins),
     .retire_rd_we(rwe), .retire_rd(rrd), .retire_rd_val(rval)

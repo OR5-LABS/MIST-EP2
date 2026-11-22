@@ -1,35 +1,41 @@
 #!/usr/bin/env bash
 # ============================================================================
 # run_isa.sh — build & run the OFFICIAL riscv-tests ISA suites on Surya.
-#
-# Sources: third_party/riscv-tests (vendored unmodified, 3-clause BSD) built
-# against third_party/env (Surya's own bare-metal environment, MIT). Each test
-# is linked at 0x0 — surya_core resets its PC to 0 — and runs on the real
-# surya_core inside tb/surya_isa_soc.sv, a unified-RAM SoC that keeps the same
-# core instance and the same tohost address (0x2000_0000) as surya_soc.
-#
-#   ./run_isa.sh                 # run every suite Surya can run
-#   ./run_isa.sh rv32ui          # run one suite
-#   ./run_isa.sh -t add lw mul   # run named tests only
-#
-# PASS = the test stores 1 to tohost. Anything else (its own FAIL code, no
-# tohost write inside the cycle budget, a build error) counts as a failure.
-# Prints per-test PASS/FAIL, the skipped suites with their reasons, a total,
-# and exits non-zero if anything failed.
+# Uses cycle-accurate Verilator for rapid execution.
 # ============================================================================
 set -uo pipefail
 cd "$(dirname "$0")"
 
+TC="${RISCV_TC:-}"
+GCC=""
+OBJCOPY=""
+if [[ -n "$TC" && -x "$TC/riscv-none-elf-gcc" ]]; then
+  GCC="$TC/riscv-none-elf-gcc"; OBJCOPY="$TC/riscv-none-elf-objcopy"
+elif [[ -n "$TC" && -x "$TC/riscv64-unknown-elf-gcc" ]]; then
+  GCC="$TC/riscv64-unknown-elf-gcc"; OBJCOPY="$TC/riscv64-unknown-elf-objcopy"
+elif command -v riscv-none-elf-gcc &>/dev/null; then
+  GCC=$(command -v riscv-none-elf-gcc); OBJCOPY=$(command -v riscv-none-elf-objcopy)
+elif command -v riscv64-unknown-elf-gcc &>/dev/null; then
+  GCC=$(command -v riscv64-unknown-elf-gcc); OBJCOPY=$(command -v riscv64-unknown-elf-objcopy)
+elif command -v riscv64-elf-gcc &>/dev/null; then
+  GCC=$(command -v riscv64-elf-gcc); OBJCOPY=$(command -v riscv64-elf-objcopy)
+elif command -v riscv32-unknown-elf-gcc &>/dev/null; then
+  GCC=$(command -v riscv32-unknown-elf-gcc); OBJCOPY=$(command -v riscv32-unknown-elf-objcopy)
+fi
+
+if [[ -z "$GCC" ]]; then
+  echo "ERROR: RISC-V GCC not found." >&2
+  exit 1
+fi
+
+VERILATOR="${VERILATOR:-verilator}"
 IVL="${IVERILOG:-iverilog}"; VVP="${VVP:-vvp}"
 G=shared/gandiva/rtl
-TC="${RISCV_TC:-$(dirname "$(command -v riscv-none-elf-gcc || echo /opt/riscv/bin/riscv-none-elf-gcc)")}"
-GCC="$TC/riscv-none-elf-gcc"; OBJCOPY="$TC/riscv-none-elf-objcopy"
 TP=third_party/riscv-tests
 ENV=third_party/env
 BUILD=build/isa
 MAXCYC=500000
-# -march is chosen per suite: only the suite under test enables its extension,
-# so the assembler cannot quietly compress an rv32ui test body into RVC.
+
 march_for() {
   case "$1" in
     rv32ua) echo rv32ima_zicsr_zifencei ;;
@@ -40,18 +46,11 @@ march_for() {
 
 mkdir -p sim "$BUILD"
 
-# ---- suites Surya can run --------------------------------------------------
-# rv32ui/rv32um cover the RV32IM base the README claims. rv32ua and rv32uc are
-# run too because surya_core really does decode the A extension (LR/SC/AMO, see
-# the OP_AMO block) and fetches RV32C via gandiva_rvc; a suite that exercises
-# implemented hardware belongs in the run, not in the skip list.
 SUITES="rv32ui rv32um rv32ua rv32uc"
 ALL_SUITES="$SUITES"
 ONLY=""
 if [ "${1:-}" = "-t" ]; then shift; ONLY="$*"; elif [ $# -gt 0 ]; then SUITES="$*"; fi
 
-# ---- suites / tests that are deliberately NOT run, with the reason ---------
-# Nothing here is silently dropped: every line is printed in the summary.
 SKIP_SUITES=(
   "rv32mi|the machine-mode suite needs CSRs (mtvec/mepc/mcause/mstatus), MRET and taken exceptions; surya_core decodes the whole SYSTEM opcode as a NOP and has no trap machinery (rtl/surya_core.sv, 'OP_SYSTEM: ;  // treat as nop')"
   "rv32si|supervisor suite: Surya implements neither S-mode nor virtual memory"
@@ -60,20 +59,31 @@ SKIP_SUITES=(
 )
 
 echo "Building Surya ISA-compliance simulation (surya_core + surya_isa_soc)..."
-if ! "$IVL" -g2012 -I "$G" -I rtl -o sim/tb_surya_isa \
-      "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_muldiv.sv" \
-      "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
-      rtl/surya_core.sv tb/surya_isa_soc.sv tb/tb_surya_isa.sv \
-      > "$BUILD/iverilog.log" 2>&1; then
-  grep -viE "sorry|warning" "$BUILD/iverilog.log" || true
-  echo "iverilog failed -- see $BUILD/iverilog.log" >&2
-  exit 1
+if [ ! -x sim/Vtb_surya_isa ]; then
+  $VERILATOR --binary --timing -Wno-lint -Wno-UNOPTFLAT -Wno-fatal \
+    -I"$G" -Irtl \
+    "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_muldiv.sv" \
+    "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
+    rtl/surya_core.sv tb/surya_isa_soc.sv tb/tb_surya_isa.sv \
+    --top-module tb_surya_isa -o "$(pwd)/sim/Vtb_surya_isa" > "$BUILD/verilator_build.log" 2>&1 || true
 fi
-grep -viE "sorry|warning" "$BUILD/iverilog.log" || true
+
+SIM_RUNNER=""
+if [[ -x sim/Vtb_surya_isa ]]; then
+  SIM_RUNNER="./sim/Vtb_surya_isa"
+else
+  echo "Verilator binary not found, falling back to Icarus..."
+  "$IVL" -g2012 -I "$G" -I rtl -o sim/tb_surya_isa \
+    "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_muldiv.sv" \
+    "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
+    rtl/surya_core.sv tb/surya_isa_soc.sv tb/tb_surya_isa.sv \
+    > "$BUILD/iverilog.log" 2>&1
+  SIM_RUNNER="$VVP sim/tb_surya_isa"
+fi
 
 pass=0; fail=0; failed=""
 
-run_one() {   # <suite> <src>
+run_one() {
   local suite="$1" src="$2" t march
   t=$(basename "$src" .S)
   march=$(march_for "$suite")
@@ -84,9 +94,8 @@ run_one() {   # <suite> <src>
     fail=$((fail+1)); failed="$failed $suite/$t(build)"; return
   fi
   "$OBJCOPY" -O binary "$BUILD/$t.elf" "$BUILD/$t.bin"
-  python shared/sw/bin2hex.py "$BUILD/$t.bin" "$BUILD/$t.hex" > /dev/null
-  "$VVP" sim/tb_surya_isa "+HEX=$BUILD/$t.hex" "+MAXCYC=$MAXCYC" \
-      > "$BUILD/$t.run.log" 2>&1
+  python3 shared/sw/bin2hex.py "$BUILD/$t.bin" "$BUILD/$t.hex" > /dev/null
+  $SIM_RUNNER "+HEX=$BUILD/$t.hex" "+MAXCYC=$MAXCYC" > "$BUILD/$t.run.log" 2>&1
   local verdict
   verdict=$(grep -aoE '^ISA: (PASS|FAIL.*)$' "$BUILD/$t.run.log" | head -1)
   if [ "$verdict" = "ISA: PASS" ]; then

@@ -30,7 +30,7 @@ fi
 
 VERILATOR="${VERILATOR:-verilator}"
 IVL="${IVERILOG:-iverilog}"; VVP="${VVP:-vvp}"
-G=shared/gandiva/rtl
+G=shared/three_sipp_esr/rtl
 TP=third_party/riscv-tests
 ENV=third_party/env
 BUILD=build/isa

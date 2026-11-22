@@ -1,5 +1,5 @@
 // ============================================================================
-// mist_ep2_core.sv — "MIST-EP2" (the Sun): AstraV's SIMT / GPGPU-class core.
+// mist_ep2_core.sv — "MIST-EP2" (the Sun): OR5's SIMT / GPGPU-class core.
 //
 // DISTINCT implementation — this is NOT gandiva_core. MIST-EP2 is its own
 // non-pipelined (single-instruction-at-a-time, multi-cycle) RV32IM control

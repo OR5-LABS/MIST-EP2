@@ -11,15 +11,30 @@ cd "$(dirname "$0")"
 . tests/verdict.sh
 IVL="${IVERILOG:-iverilog}"; VVP="${VVP:-vvp}"
 G=shared/gandiva/rtl
-TC="${RISCV_TC:-$(dirname "$(command -v riscv-none-elf-gcc || echo /opt/riscv/bin/riscv-none-elf-gcc)")}"
-GCC="$TC/riscv-none-elf-gcc"; OBJCOPY="$TC/riscv-none-elf-objcopy"
+TC="${RISCV_TC:-}"
+GCC=""
+OBJCOPY=""
+if [[ -n "$TC" && -x "$TC/riscv-none-elf-gcc" ]]; then
+  GCC="$TC/riscv-none-elf-gcc"; OBJCOPY="$TC/riscv-none-elf-objcopy"
+elif [[ -n "$TC" && -x "$TC/riscv64-unknown-elf-gcc" ]]; then
+  GCC="$TC/riscv64-unknown-elf-gcc"; OBJCOPY="$TC/riscv64-unknown-elf-objcopy"
+elif command -v riscv-none-elf-gcc &>/dev/null; then
+  GCC=$(command -v riscv-none-elf-gcc); OBJCOPY=$(command -v riscv-none-elf-objcopy)
+elif command -v riscv64-unknown-elf-gcc &>/dev/null; then
+  GCC=$(command -v riscv64-unknown-elf-gcc); OBJCOPY=$(command -v riscv64-unknown-elf-objcopy)
+elif command -v riscv64-elf-gcc &>/dev/null; then
+  GCC=$(command -v riscv64-elf-gcc); OBJCOPY=$(command -v riscv64-elf-objcopy)
+elif command -v riscv32-unknown-elf-gcc &>/dev/null; then
+  GCC=$(command -v riscv32-unknown-elf-gcc); OBJCOPY=$(command -v riscv32-unknown-elf-objcopy)
+fi
+PYTHON="${PYTHON:-$(command -v python3 || command -v python)}"
 mkdir -p sim programs/build build/logs
 
 # (re)build the smoke program the TB drives.
 "$GCC" -march=rv32im_zicsr -mabi=ilp32 -nostdlib -nostartfiles -Wl,--no-relax \
   -T shared/sw/link.ld programs/surya_smoke.S -o programs/build/surya_smoke.elf
 "$OBJCOPY" -O binary -j .text programs/build/surya_smoke.elf programs/build/surya_smoke.bin
-python shared/sw/bin2hex.py programs/build/surya_smoke.bin programs/build/surya_smoke.hex
+"$PYTHON" shared/sw/bin2hex.py programs/build/surya_smoke.bin programs/build/surya_smoke.hex
 
 echo "Building Surya RVFI testbench..."
 # gandiva_rvc.sv IS required (surya_core instantiates gandiva_rvc for RV32C fetch).

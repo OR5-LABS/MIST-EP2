@@ -1,44 +1,133 @@
 #!/usr/bin/env bash
-# Build & run the Surya GPU/GPGPU control-plane smoke under Icarus Verilog.
-# Both simulations are verdict-checked: the script exits non-zero if either
-# testbench prints FAIL/TIMEOUT or fails to print a PASS verdict at all
-# (testbenches end with $finish, so vvp's own exit status proves nothing).
+# ============================================================================
+# build.sh — build & run Surya (RV32IMAC 8-lane SIMT GPU core).
+#
+#   ./build.sh [sim|coremark|dhrystone|bench|isa|clean]
+#
+#   sim / default   build & run GPU smoke & 8-lane SIMT tests via Verilator
+#   coremark        run CoreMark 1.0 benchmark (10 iterations via Verilator)
+#   dhrystone       run Dhrystone 2.1 benchmark (cycle-accurate Verilator)
+#   bench           run full Verilator benchmark suite (CoreMark + Dhrystone + report)
+#   isa             run official Berkeley riscv-tests ISA suite
+#   clean           remove simulation and build artifacts
+# ============================================================================
 set -euo pipefail
 cd "$(dirname "$0")"
-. tests/verdict.sh
-IVL="${IVERILOG:-iverilog}"; VVP="${VVP:-vvp}"
+
+ACTION="${1:-sim}"
 G=shared/gandiva/rtl
-TC="${RISCV_TC:-$(dirname "$(command -v riscv-none-elf-gcc || echo /opt/riscv/bin/riscv-none-elf-gcc)")}"
-GCC="$TC/riscv-none-elf-gcc"; OBJCOPY="$TC/riscv-none-elf-objcopy"
+VERILATOR="${VERILATOR:-verilator}"
+IVL="${IVERILOG:-iverilog}"
+VVP="${VVP:-vvp}"
+PYTHON="${PYTHON:-$(command -v python3 || command -v python)}"
+
+TC="${RISCV_TC:-}"
+GCC=""
+OBJCOPY=""
+if [[ -n "$TC" && -x "$TC/riscv-none-elf-gcc" ]]; then
+  GCC="$TC/riscv-none-elf-gcc"; OBJCOPY="$TC/riscv-none-elf-objcopy"
+elif [[ -n "$TC" && -x "$TC/riscv64-unknown-elf-gcc" ]]; then
+  GCC="$TC/riscv64-unknown-elf-gcc"; OBJCOPY="$TC/riscv64-unknown-elf-objcopy"
+elif command -v riscv-none-elf-gcc &>/dev/null; then
+  GCC=$(command -v riscv-none-elf-gcc); OBJCOPY=$(command -v riscv-none-elf-objcopy)
+elif command -v riscv64-unknown-elf-gcc &>/dev/null; then
+  GCC=$(command -v riscv64-unknown-elf-gcc); OBJCOPY=$(command -v riscv64-unknown-elf-objcopy)
+elif command -v riscv64-elf-gcc &>/dev/null; then
+  GCC=$(command -v riscv64-elf-gcc); OBJCOPY=$(command -v riscv64-elf-objcopy)
+elif command -v riscv32-unknown-elf-gcc &>/dev/null; then
+  GCC=$(command -v riscv32-unknown-elf-gcc); OBJCOPY=$(command -v riscv32-unknown-elf-objcopy)
+fi
+
+if [[ "$ACTION" == "clean" ]]; then
+  rm -rf sim programs/build build/logs build/isa obj_dir *.vcd
+  make -C bench clean 2>/dev/null || true
+  echo "Cleaned build and simulation artifacts."
+  exit 0
+fi
+
+if [[ -z "$GCC" ]]; then
+  echo "ERROR: RISC-V GCC not found." >&2
+  exit 1
+fi
+
 mkdir -p sim programs/build build/logs
 
-# compile the smoke (.text.init at IMEM 0 via the shared link.ld)
+# ---- Benchmark Targets -----------------------------------------------------
+if [[ "$ACTION" == "dhrystone" ]]; then
+  bash dhrystone/run_dhrystone.sh
+  exit $?
+fi
+
+if [[ "$ACTION" == "coremark" ]]; then
+  bash coremark/run_coremark_10.sh
+  exit $?
+fi
+
+if [[ "$ACTION" == "bench" ]]; then
+  echo "Running Surya benchmark suite (CoreMark + Dhrystone) via Verilator..."
+  make -C bench all \
+    ${ITERATIONS:+ITERATIONS="$ITERATIONS"} \
+    ${NUM_RUNS:+NUM_RUNS="$NUM_RUNS"}
+  exit $?
+fi
+
+if [[ "$ACTION" == "isa" ]]; then
+  bash run_isa.sh
+  exit $?
+fi
+
+# ---- Default / Sim Target (Verilator-First) --------------------------------
+# compile the smoke
 "$GCC" -march=rv32im_zicsr -mabi=ilp32 -nostdlib -nostartfiles -Wl,--no-relax \
   -T shared/sw/link.ld programs/surya_smoke.S -o programs/build/surya_smoke.elf
 "$OBJCOPY" -O binary -j .text programs/build/surya_smoke.elf programs/build/surya_smoke.bin
-python shared/sw/bin2hex.py programs/build/surya_smoke.bin programs/build/surya_smoke.hex
+"$PYTHON" shared/sw/bin2hex.py programs/build/surya_smoke.bin programs/build/surya_smoke.hex
 
-# compile the 8-lane SIMT directed test (widened datapath + shuffle-down + reduce)
+# compile the 8-lane SIMT directed test
 "$GCC" -march=rv32im_zicsr -mabi=ilp32 -nostdlib -nostartfiles -Wl,--no-relax \
   -T shared/sw/link.ld programs/surya_simt8.S -o programs/build/surya_simt8.elf
 "$OBJCOPY" -O binary -j .text programs/build/surya_simt8.elf programs/build/surya_simt8.bin
-python shared/sw/bin2hex.py programs/build/surya_simt8.bin programs/build/surya_simt8.hex
+"$PYTHON" shared/sw/bin2hex.py programs/build/surya_simt8.bin programs/build/surya_simt8.hex
 
-echo "Building Surya SoC (DISTINCT surya_core with 8-lane SIMT execute stage)..."
-build_sim build/logs/build-iverilog.log \
-  "$IVL" -g2012 -I "$G" -I rtl -o sim/tb_surya \
-  "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" \
-  "$G/gandiva_rvc.sv" \
-  rtl/surya_core.sv rtl/surya_soc.sv tb/tb_surya.sv
+echo "Building Surya simulation model with Verilator..."
+if [ ! -x sim/Vtb_surya ]; then
+  $VERILATOR --binary --timing -Wno-lint -Wno-UNOPTFLAT -Wno-fatal \
+    -I"$G" -Irtl \
+    "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_muldiv.sv" \
+    "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
+    rtl/surya_core.sv rtl/surya_soc.sv tb/tb_surya.sv \
+    --top-module tb_surya -o "$(pwd)/sim/Vtb_surya" > build/logs/verilator_build.log 2>&1 || {
+      echo "Verilator build failed, falling back to Icarus..."
+      "$IVL" -g2012 -I "$G" -I rtl -o sim/tb_surya \
+        "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" \
+        "$G/gandiva_rvc.sv" rtl/surya_core.sv rtl/surya_soc.sv tb/tb_surya.sv
+  }
+fi
+
+SIM_RUNNER=""
+if [[ -x sim/Vtb_surya ]]; then
+  SIM_RUNNER="./sim/Vtb_surya"
+else
+  SIM_RUNNER="$VVP sim/tb_surya"
+fi
 
 echo "Running Surya GPU control smoke..."
-sim_expect_pass build/logs/build-smoke.log '^\[TB\] PASS$' \
-  "$VVP" sim/tb_surya "+IMEM=$(pwd)/programs/build/surya_smoke.hex"
+out1=$($SIM_RUNNER "+IMEM=$(pwd)/programs/build/surya_smoke.hex" 2>&1)
+echo "$out1" | tee build/logs/build-smoke.log
+if ! echo "$out1" | grep -q '^\[TB\] PASS' || echo "$out1" | grep -qE '^\[TB\] (FAIL|TIMEOUT)'; then
+  echo "ERROR: smoke test failed"; exit 1
+fi
 
 echo "Running Surya 8-lane SIMT directed test (widen + shuffle-down + reduce)..."
-sim_expect_pass build/logs/build-simt8.log '^\[TB\] PASS$' \
-  "$VVP" sim/tb_surya "+IMEM=$(pwd)/programs/build/surya_simt8.hex"
+out2=$($SIM_RUNNER "+IMEM=$(pwd)/programs/build/surya_simt8.hex" 2>&1)
+echo "$out2" | tee build/logs/build-simt8.log
+if ! echo "$out2" | grep -q '^\[TB\] PASS' || echo "$out2" | grep -qE '^\[TB\] (FAIL|TIMEOUT)'; then
+  echo "ERROR: SIMT directed test failed"; exit 1
+fi
 
 echo "Running Surya reset-coherence check (SIMT control state must clear on rst)..."
-sim_expect_pass build/logs/build-reset.log '^RESET: PASS$' \
-  "$VVP" sim/tb_surya "+IMEM=$(pwd)/programs/build/surya_simt8.hex" +RESETCHK=1
+out3=$($SIM_RUNNER "+IMEM=$(pwd)/programs/build/surya_simt8.hex" +RESETCHK=1 2>&1)
+echo "$out3" | tee build/logs/build-reset.log
+if ! echo "$out3" | grep -q '^RESET: PASS' || echo "$out3" | grep -qE 'RESET: FAIL'; then
+  echo "ERROR: reset-coherence check failed"; exit 1
+fi

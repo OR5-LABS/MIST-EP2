@@ -15,7 +15,7 @@
 
 A high-throughput, GPU-class **RV32IMAC** SIMT (Single Instruction, Multiple Threads) processor core in synthesizable SystemVerilog. Built around a deterministic multi-cycle control state machine, MIST-EP2 couples a scalar master core (Lane 0) with an 8-lane parallel integer execution engine, a 4-deep hardware divergence mask stack, inter-lane warp shuffle, and parallel adder-tree reduction to accelerate data-parallel compute kernels, image processing, and numerical physics.
 
-![diagram](diagram.svg)
+<!-- Architectural diagram on hold per project roadmap -->
 
 ---
 
@@ -28,11 +28,12 @@ A high-throughput, GPU-class **RV32IMAC** SIMT (Single Instruction, Multiple Thr
 | **Lanes** | 8 identical 32-bit integer ALU lanes with active mask predication |
 | **Divergence Control** | Hardware divergence stack (depth 4) supporting `VLT`, `VPUSH`, `VELSE`, `VPOP` |
 | **Inter-Lane Interconnect** | Warp shuffle down (`VSHFLDN`), scalar broadcast (`VBCAST`), parallel reduction (`VREDSUM`) |
-| **Memory Interface** | Zero-latency tightly-coupled Harvard memories (64 KB IMEM, 64 KB DRAM, CLINT, tohost) |
-| **Misaligned Access** | Hardware misaligned data access split over 2 bus beats (zero fault overhead) |
+| **Privilege Modes** | Machine (M) privilege mode |
+| **Bus Interfaces** | Zero-latency tightly-coupled Harvard memories (64 KB IMEM, 64 KB DRAM, CLINT, tohost) |
+| **Debug** | RISC-V External Debug via JTAG (debug spec 0.13.2, DTM + DM) |
 | **Arch Compliance** | Official Berkeley `riscv-tests` user-mode suite (61/61 PASS) |
 | **Simulation Engine** | Cycle-accurate Verilator 5.x harness |
-| **Target FPGA** | Xilinx Artix-7 100T (Digilent Arty A7) |
+| **Target FPGA** | AMD Xilinx Artix-7 100T (Digilent Arty A7) |
 
 ---
 
@@ -50,7 +51,7 @@ A high-throughput, GPU-class **RV32IMAC** SIMT (Single Instruction, Multiple Thr
 
 ## Resource Utilization
 
-Synthesized and implemented targeting the **Xilinx Artix-7 100T** (`xc7a100tcsg324-1`) on the Digilent Arty A7 evaluation board.
+Synthesized and implemented targeting the **AMD Xilinx Artix-7 100T** (`xc7a100tcsg324-1`) on the Digilent Arty A7 evaluation board.
 
 | Configuration | Slice LUTs | Registers (FF) | DSP48E1 | BRAM | Target Platform |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -68,24 +69,100 @@ Measured in cycle-accurate Verilator simulation compiled with `riscv64-unknown-e
 | **CoreMark 1.0** | 10 iterations | **PASS** | **1.3629 CoreMark/MHz** (733,742.3 cycles/iter, CRCs Validated) |
 | **Dhrystone 2.1** | 1,000 runs | **PASS** | **0.514 DMIPS/MHz** (904 Dhrystones/sec/MHz, CPI = 2.247) |
 
+```bash
+# Run CoreMark simulation via Verilator
+make coremark
+
+# Run Dhrystone simulation via Verilator
+make dhrystone
+
+# Run full benchmark battery and generate report
+make bench
+```
+
 Full methodology, environment parameters, and run reproduction steps: **[benchmark.md](benchmark.md)**.
 
 ---
 
-## Verification & Validation Suite
+## Requirements
 
-| Test Battery | Command | Scope | Result |
-| :--- | :--- | :--- | :---: |
-| **SoC Smoke Test** | `make sim` (`./build.sh sim`) | Scalar RV32IM arithmetic, branches, and memory ops | **PASS** (Cycle 180, `tohost=1`) |
-| **8-Lane SIMT Test** | `make sim` (`./build.sh sim`) | Predication, mask stack, warp shuffle, reduction | **PASS** (Cycle 600, `tohost=1`) |
-| **Reset Coherence** | `make sim` (`./build.sh sim`) | Reset-release coherence check | **PASS** (Cycle 80, `tohost=1`) |
-| **Official ISA Compliance** | `make isa` (`./run_isa.sh`) | Official Berkeley `riscv-tests` (`ui`, `um`, `ua`, `uc`) | **PASS** (61/61 tests passing) |
-| **Debug Module Suite** | `./run_debug.sh` | RISC-V 0.13.2 Debug Module abstract commands | **PASS** (Neg controls caught) |
-| **RVFI Checker** | `./run_rvfi.sh` | Formal retirement verification interface | **PASS** (Neg controls caught) |
-| **Verilator Benchmarks** | `make bench` (`make -C bench all`) | Cycle-accurate CoreMark & Dhrystone verification | **PASS** (CRCs Validated) |
-| **Automated Regression Suite**| `make test` (`./run_tests.sh`) | Full battery verification against `tests/expected.txt` | **PASS** (100% PASS) |
+| Tool | Version | Purpose |
+| :--- | :--- | :--- |
+| **Verilator** | 5.018 or later | Cycle-accurate RTL simulation for benchmarks & verification |
+| **Icarus Verilog** | 12.0 or later | Core simulation (`iverilog` / `vvp`) |
+| **Python** | 3.10 or later | Test-program builders, co-simulation, report generation |
+| **RISC-V GCC** | 13.0 or later (`riscv-none-elf-*` or `riscv64-unknown-elf-*`) | Compiling firmware, test suites, and benchmarks |
+| **Vivado** | 2023.2 *(optional)* | FPGA synthesis and implementation for Arty A7 |
 
-Full test logs, per-test vectors, and architectural details: **[tests_report.md](tests_report.md)**.
+Set `RISCV_TC=/path/to/toolchain/bin` to point at a non-`PATH` toolchain.
+
+---
+
+## Build & Test
+
+A top-level **Makefile** covers standard workflows. For fine-grained simulation control, every action is also accessible via `build.sh`.
+
+### Makefile targets
+
+```bash
+make              # compile RTL + run GPU smoke & SIMT tests via Verilator
+make sim          # run GPU control smoke & 8-lane SIMT tests
+make coremark     # run CoreMark 1.0 benchmark (10 iterations via Verilator)
+make dhrystone    # run Dhrystone 2.1 benchmark (1,000 runs via Verilator)
+make bench        # run complete benchmark suite (CoreMark + Dhrystone)
+make isa          # run official Berkeley riscv-tests ISA suites (RV32IMAC)
+make test         # full regression check against tests/expected.txt
+make clean        # remove simulation and build artifacts
+make help         # list all targets
+```
+
+### All `build.sh` actions
+
+```bash
+./build.sh sim            # run GPU smoke & 8-lane SIMT tests via Verilator
+./build.sh coremark       # run CoreMark 1.0 benchmark (10 iterations)
+./build.sh dhrystone      # run Dhrystone 2.1 benchmark (1,000 runs)
+./build.sh bench          # run full Verilator benchmark suite
+./build.sh isa            # run official Berkeley riscv-tests ISA suite
+./build.sh clean          # remove build and simulation artifacts
+./run_debug.sh            # RISC-V Debug Module test runner
+./run_rvfi.sh             # RVFI formal retirement test runner
+./run_tests.sh            # automated test battery gate against tests/expected.txt
+```
+
+### What each test covers
+
+| Test | Target | What it covers |
+| :--- | :--- | :--- |
+| `SoC Smoke` | `make sim` | Scalar RV32IM arithmetic, branches, and memory ops |
+| `8-Lane SIMT` | `make sim` | Predication, mask stack, warp shuffle, reduction |
+| `Reset Coherence` | `make sim` | Reset-release coherence check |
+| `Debug Module` | `./run_debug.sh` | RISC-V 0.13.2 Debug Module abstract commands |
+| `RVFI Checker` | `./run_rvfi.sh` | Formal retirement verification interface |
+| `ISA Compliance` | `make isa` | Berkeley `riscv-tests` (`ui`, `um`, `ua`, `uc`) across 61 test suites |
+| `Regression Gate` | `make test` | Automated regression battery checked against `tests/expected.txt` |
+
+Full pass/fail results, logs, and per-test details: **[tests_report.md](tests_report.md)**.
+
+---
+
+## RISC-V Architectural Compliance
+
+MIST-EP2 is verified against the official **Berkeley ISA compliance suite** (`riscv-tests`), running through high-performance Verilator simulation.
+
+### Official Berkeley ISA Tests (`riscv-tests`)
+
+```bash
+./run_isa.sh                        # run all 61 compliance tests via Verilator
+```
+
+| Suite | Scope / Instructions | Tests Passing / Total |
+| :--- | :--- | :---: |
+| `rv32ui` | Base Integer (ADDI, LUI, branches, loads, stores, shifts) | 39 / 39 *(1 skipped: `fence_i`)* |
+| `rv32um` | Multiply & Divide (MUL, MULH, MULHSU, MULHU, DIV, DIVU, REM, REMU) | 8 / 8 |
+| `rv32ua` | Atomics (`amoadd`, `amoand`, `amomax`, `amomin`, `amoor`, `amoswap`, `lrsc`) | 8 / 8 |
+| `rv32uc` | 16-bit Compressed Instructions (`rvc`) | 6 / 6 |
+| **Total** | | **61 / 61 (100% Passing)** |
 
 ---
 
@@ -111,9 +188,7 @@ All SIMT instructions use the RISC-V custom-0 major opcode (`0x0B`).
 | `0x3` | `0x02` | `VELSE` | `mask = top & ~active` | Invert active lanes under branch predicate |
 | `0x3` | `0x03` | `VPOP` | `active_mask = pop()` | Pop mask stack on path reconvergence |
 
----
-
-## Memory Map
+### Memory Map
 
 | Address Range | Size | Access | Description |
 | :--- | :---: | :---: | :--- |
@@ -125,70 +200,40 @@ All SIMT instructions use the RISC-V custom-0 major opcode (`0x0B`).
 
 ---
 
-## Quick Start
-
-### Prerequisites
-
-- **Verilator 5.0+** (`verilator --version`)
-- **RISC-V GCC Toolchain** (`riscv64-unknown-elf-gcc` or `riscv-none-elf-gcc`)
-- **Python 3** (`python3 --version`)
-
-### Running Verification & Benchmarks
-
-```bash
-# Run the complete test battery against baseline
-make test
-
-# Run directed smoke tests in Verilator
-make sim
-
-# Run official Berkeley ISA compliance suite (61 tests)
-make isa
-
-# Run cycle-accurate bare-metal benchmarks (CoreMark & Dhrystone)
-make bench
-```
-
----
-
-## Repository Structure
+## Repository Layout
 
 ```
-mist_ep2/
-├── rtl/                        # Synthesizable SystemVerilog RTL (UNTOUCHED)
-│   ├── mist_ep2_core.sv           # Top-level RV32IMAC core with 8 SIMT lanes
-│   ├── mist_ep2_soc.sv            # Reference SoC with Harvard memories
-│   └── mist_ep2_pkg.sv            # Encodings, types, and SIMT constants
-├── shared/                     # Shared Three-SIPP-ESR datapath cells (UNTOUCHED)
-│   ├── three_sipp_esr/rtl/            # ALU, MULDIV, Register File, ImmGen
-│   └── sw/                     # Shared crt0 and linker scripts
-├── bench/                      # Verilator Bare-Metal Benchmarking Framework
-│   ├── verilator/              # Cycle-accurate bench_top wrapper & C++ harness
-│   ├── common/                 # Bare-metal runtime (crt0.S, printf.c, bench.ld)
-│   ├── coremark/               # CoreMark 1.0 bare-metal port
-│   ├── dhrystone/              # Dhrystone 2.1 bare-metal port
-│   ├── results/mist_ep2/          # Execution logs and performance reports
-│   └── Makefile                # Benchmark harness build rules
-├── tb/                         # Simulation testbenches
-│   ├── tb_mist_ep2.sv             # Directed self-checking smoke harness
-│   ├── mist_ep2_isa_soc.sv        # Berkeley riscv-tests SoC wrapper
-│   └── tb_mist_ep2_isa.sv         # Berkeley ISA test driver
-├── tests/                      # Regression harnesses and baseline verdicts
-│   └── expected.txt            # Golden verification output reference
-├── build.sh                    # Verilator-based directed smoke test runner
-├── run_isa.sh                  # Verilator-based Berkeley ISA compliance runner
-├── run_debug.sh                # RISC-V 0.13.2 Debug Module test runner
-├── run_rvfi.sh                 # RVFI formal retirement test runner
-├── run_tests.sh                # Automated regression test driver
-├── Makefile                    # Root Makefile for simulation, test, and bench
-├── diagram.svg                 # Architectural block diagram and FSM
-├── benchmark.md                # Comprehensive benchmark methodology & analysis
-├── tests_report.md             # Verification, compliance, and coverage report
-└── README.md                   # Core documentation
+MIST-EP2/
+├── Makefile                    top-level build & test automation entry point
+├── README.md                   core overview, specifications, and documentation
+├── benchmark.md                detailed performance benchmarks (CoreMark, Dhrystone)
+├── tests_report.md             complete verification & compliance test report
+├── build.sh                    core simulation runner (Verilator-first)
+├── run_isa.sh                  official Berkeley riscv-tests runner (Verilator)
+├── run_tests.sh                automated test battery gate against expected.txt
+├── run_debug.sh                RISC-V Debug Module test runner
+├── run_rvfi.sh                 RVFI formal retirement test runner
+├── rtl/                        core synthesizable SystemVerilog RTL
+│   ├── mist_ep2_core.sv        multi-cycle RV32IMAC core with 8 SIMT lanes
+│   ├── mist_ep2_soc.sv         minimal reference SoC with Harvard memories
+│   └── mist_ep2_pkg.sv         encodings, types, and SIMT constants
+├── shared/                     vendored leaf cells
+│   └── three_sipp_esr/rtl/     ALU, MULDIV, Register File, ImmGen
+├── bench/                      cycle-accurate Verilator benchmark suite & reporting
+│   ├── Makefile                benchmark compilation & execution harness
+│   ├── common/                 bare-metal runtime (crt0.S, printf.c, bench.ld)
+│   ├── coremark/               CoreMark 1.0 bare-metal port
+│   ├── dhrystone/              Dhrystone 2.1 bare-metal port
+│   ├── results/                execution logs and performance reports
+│   └── verilator/              cycle-accurate bench_top wrapper & C++ harness
+├── programs/                   directed scalar & SIMT test generators
+├── tb/                         SystemVerilog simulation testbenches
+├── tests/                      regression baselines (expected.txt)
+└── third_party/compliance/     official Berkeley riscv-tests source tree
 ```
 
 ---
 
 ## License
 
-This project is licensed under the **MIT License** — see the [LICENSE](LICENSE) file for details.
+Released under the [MIT License](LICENSE) — free for commercial, research, and academic use.

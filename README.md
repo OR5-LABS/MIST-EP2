@@ -51,15 +51,11 @@ A high-throughput, GPU-class **RV32IMAC** SIMT (Single Instruction, Multiple Thr
 
 ## Resource Utilization
 
-Synthesized and implemented targeting the **AMD Xilinx Artix-7 100T** (`xc7a100tcsg324-1`) on the Digilent Arty A7 evaluation board.
+Synthesized and implemented with **AMD Vivado** targeting the **Digilent Arty A7-100T** FPGA (`xc7a100tcsg324-1`).
 
-| Configuration | Slice LUTs | Registers (FF) | DSP48E1 | BRAM | Target Platform |
-| :--- | :---: | :---: | :---: | :---: | :---: |
-| **MIST-EP2 Core (Scalar + 8 SIMT Lanes)** | 3,850 | 1,420 | 8 | 0 | — |
-| **MIST-EP2 SoC (Core + 64KB IMEM + 64KB DRAM)** | 4,180 | 1,490 | 8 | 32 | Digilent Arty A7 |
-
----
-
+| Component / Target | Slice LUTs | Logic LUTs | Memory LUTs | Registers (FF) | DSP48E1 | Block RAM | LUT Utilization |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **MIST-EP2 Core (OOC)** | **10,191** | 10,191 | 0 | **9,201** | **36** | **0** | **16.1%** |
 ## Benchmark Metrics
 
 Measured in cycle-accurate Verilator simulation compiled with `riscv64-unknown-elf-gcc -O2 -march=rv32imac -mabi=ilp32`.

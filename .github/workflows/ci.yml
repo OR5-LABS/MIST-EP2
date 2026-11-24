@@ -29,7 +29,7 @@ jobs:
 
       - name: Official riscv-tests (rv32ui / rv32um / rv32ua / rv32uc)
         # Vendored under third_party/riscv-tests; built with third_party/env and
-        # run on surya_core inside tb/surya_isa_soc.sv. Needs no extra packages
+        # run on mist_ep2_core inside tb/mist_ep2_isa_soc.sv. Needs no extra packages
         # beyond the iverilog + RISC-V GCC installed above.
         run: bash run_isa.sh
 

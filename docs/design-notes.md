@@ -15,7 +15,7 @@ walks it through its beats:
 | `S_FETCH2` | fetch the next word and assemble the high half of a straddling instruction |
 | `S_EXEC` | single-cycle work (ALU, branch, aligned load/store, SIMT ops) commits here |
 | `S_MEM2` | second bus beat of a misaligned load/store; commits here |
-| `S_MDWAIT` | wait for `gandiva_muldiv` to raise `done`, then commit |
+| `S_MDWAIT` | wait for `three_sipp_esr_muldiv` to raise `done`, then commit |
 | `S_AMO_LD` / `S_AMO_ST` | read beat and write-back beat of `LR.W` / `SC.W` / `AMO*.W` |
 | `S_DEBUG` | only under `-DRISCV_DEBUG`: parked in debug mode servicing abstract GPR accesses |
 

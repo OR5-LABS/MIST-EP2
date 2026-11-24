@@ -3,7 +3,7 @@
 //
 // This top now instantiates the DISTINCT mist_ep2_core (its own multi-cycle
 // RV32IM control core with a genuine 8-lane SIMT execute stage) — NOT
-// gandiva_core. The SIMT capability lives INSIDE the pipeline as custom-0
+// three_sipp_esr_core. The SIMT capability lives INSIDE the pipeline as custom-0
 // instructions (VSETMASK / VBCAST / VLANEW / VADD..VMUL / VREDSUM / VLANERD),
 // so data-parallel execution is real in-pipeline work, not an MMIO peripheral.
 //
@@ -13,10 +13,10 @@
 // Address map (family-consistent): IMEM @0 · WARP @0x1000_0000 ·
 // tohost @0x2000_0000 · DRAM @0x8000_0000.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module mist_ep2_soc
-  import gandiva_pkg::*;
+  import three_sipp_esr_pkg::*;
 #(
   parameter int unsigned IMEM_WORDS = 8192,
   parameter int unsigned DRAM_WORDS = 8192,
@@ -43,7 +43,7 @@ module mist_ep2_soc
   logic            dmem_re, dmem_we;
   logic [3:0]      dmem_be;
 
-  // ---- DISTINCT SIMT control core (mist_ep2_core, NOT gandiva_core) -----------
+  // ---- DISTINCT SIMT control core (mist_ep2_core, NOT three_sipp_esr_core) -----------
   mist_ep2_core u_core (
     .clk(clk), .rst(rst),
     .imem_addr(imem_addr), .imem_rdata(imem_rdata),

@@ -17,10 +17,10 @@
 // Nothing else about the core changes: the core instance, its port list and
 // its reset behaviour are identical to mist_ep2_soc's.
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 module mist_ep2_isa_soc
-  import gandiva_pkg::*;
+  import three_sipp_esr_pkg::*;
 #(
   parameter int unsigned RAM_WORDS   = 16384,             // 64 KB unified RAM
   parameter logic [XLEN-1:0] TOHOST_ADDR = 32'h2000_0000

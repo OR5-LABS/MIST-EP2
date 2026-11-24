@@ -1,7 +1,7 @@
 // ============================================================================
 // mist_ep2_core.sv — "MIST-EP2" (the Sun): OR5's SIMT / GPGPU-class core.
 //
-// DISTINCT implementation — this is NOT gandiva_core. MIST-EP2 is its own
+// DISTINCT implementation — this is NOT three_sipp_esr_core. MIST-EP2 is its own
 // non-pipelined (single-instruction-at-a-time, multi-cycle) RV32IM control
 // core fused with a genuine 8-lane SIMT execute stage. Design ideas (SIMT
 // warps, a scalar/control lane driving predicated data-parallel lanes, warp
@@ -45,7 +45,7 @@
 //
 // Memory / SoC interface matches the family convention (imem + dmem + retire).
 // ============================================================================
-`include "gandiva_pkg.sv"
+`include "three_sipp_esr_pkg.sv"
 
 // ---------------------------------------------------------------------------
 // mist_ep2_lane — ONE SIMT integer datapath lane (combinational).
@@ -53,7 +53,7 @@
 // FSM latches results in a single cycle; keeps the lanes truly identical.
 // ---------------------------------------------------------------------------
 module mist_ep2_lane
-  import gandiva_pkg::*;
+  import three_sipp_esr_pkg::*;
 (
   input  logic [2:0]       vop,      // 0 add,1 sub,2 and,3 or,4 xor,5 sll,6 mul
   input  logic [XLEN-1:0]  a,
@@ -78,7 +78,7 @@ endmodule
 
 
 module mist_ep2_core
-  import gandiva_pkg::*;
+  import three_sipp_esr_pkg::*;
 #(
   parameter int unsigned N_LANES = 8
 )(
@@ -251,7 +251,7 @@ module mist_ep2_core
   wire        c_is_comp;         // this halfword is a 16-bit compressed instr
   wire [31:0] c_instr32;         // expanded 32-bit form
   wire        c_illegal;
-  gandiva_rvc u_rvc (
+  three_sipp_esr_rvc u_rvc (
     .instr16(fetch_h), .instr32(c_instr32),
     .is_compressed(c_is_comp), .decomp_illegal(c_illegal)
   );
@@ -266,7 +266,7 @@ module mist_ep2_core
 
   // immediates (shared leaf cell)
   wire [XLEN-1:0] imm_i, imm_s, imm_b, imm_u, imm_j;
-  gandiva_immgen u_imm (
+  three_sipp_esr_immgen u_imm (
     .instr(ir), .imm_i(imm_i), .imm_s(imm_s),
     .imm_b(imm_b), .imm_u(imm_u), .imm_j(imm_j)
   );
@@ -276,11 +276,11 @@ module mist_ep2_core
   wire [XLEN-1:0] rv2 = (rs2 == 5'd0) ? '0 : xregs[rs2];
 
   // -------------------------------------------------------------------------
-  // Scalar ALU (reuse shared gandiva_alu leaf cell)
+  // Scalar ALU (reuse shared three_sipp_esr_alu leaf cell)
   // -------------------------------------------------------------------------
   alu_op_e        alu_op;
   logic [XLEN-1:0] alu_a, alu_b, alu_y;
-  gandiva_alu u_alu (.op(alu_op), .a(alu_a), .b(alu_b), .y(alu_y));
+  three_sipp_esr_alu u_alu (.op(alu_op), .a(alu_a), .b(alu_b), .y(alu_y));
 
   // scalar ALU op decode for OP / OP-IMM
   always_comb begin
@@ -326,7 +326,7 @@ module mist_ep2_core
   md_op_e          md_op;
   logic            md_busy, md_done;
   logic [XLEN-1:0] md_result;
-  gandiva_muldiv u_md (
+  three_sipp_esr_muldiv u_md (
     .clk(clk), .rst(rst), .start(md_start), .op(md_op),
     .a(rv1), .b(rv2), .busy(md_busy), .done(md_done), .result(md_result)
   );
@@ -424,7 +424,7 @@ module mist_ep2_core
   // base word, beat1 (S_MEM2) at base+4. Loads assemble {word1,word0} >> off*8
   // then width-extract; stores place the value in an 8-byte window split into a
   // low-word beat (be_win[3:0]) and a high-word beat (be_win[7:4]). This is the
-  // family 2-beat recipe (see gandiva_core.sv MEM stage).
+  // family 2-beat recipe (see three_sipp_esr_core.sv MEM stage).
   // -------------------------------------------------------------------------
   wire is_load  = (opcode == OP_LOAD);
   wire is_store = (opcode == OP_STORE);
@@ -438,7 +438,7 @@ module mist_ep2_core
 
   // -------------------------------------------------------------------------
   // RV32 'A' extension — LR.W / SC.W / AMO<op>.W  (opcode 0101111, funct3=010).
-  // Read-modify-write recipe (proven family recipe, cf. kavacha_core.sv):
+  // Read-modify-write recipe (proven family recipe, cf. mist_esr_core.sv):
   //   * AMO<op>: S_AMO_LD reads M[rs1] into amo_t; S_AMO_ST writes op(amo_t,rs2);
   //     rd receives the ORIGINAL word amo_t.
   //   * LR.W: S_AMO_LD reads M[rs1] into rd and SETS the reservation (addr+valid).

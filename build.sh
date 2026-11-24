@@ -93,14 +93,14 @@ echo "Building MIST-EP2 simulation model with Verilator..."
 if [ ! -x sim/Vtb_mist_ep2 ]; then
   $VERILATOR --binary --timing -Wno-lint -Wno-UNOPTFLAT -Wno-fatal \
     -I"$G" -Irtl \
-    "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_muldiv.sv" \
-    "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
+    "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_muldiv.sv" \
+    "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
     rtl/mist_ep2_core.sv rtl/mist_ep2_soc.sv tb/tb_mist_ep2.sv \
     --top-module tb_mist_ep2 -o "$(pwd)/sim/Vtb_mist_ep2" > build/logs/verilator_build.log 2>&1 || {
       echo "Verilator build failed, falling back to Icarus..."
       "$IVL" -g2012 -I "$G" -I rtl -o sim/tb_mist_ep2 \
-        "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_muldiv.sv" "$G/gandiva_immgen.sv" \
-        "$G/gandiva_rvc.sv" rtl/mist_ep2_core.sv rtl/mist_ep2_soc.sv tb/tb_mist_ep2.sv
+        "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_muldiv.sv" "$G/three_sipp_esr_immgen.sv" \
+        "$G/three_sipp_esr_rvc.sv" rtl/mist_ep2_core.sv rtl/mist_ep2_soc.sv tb/tb_mist_ep2.sv
   }
 fi
 

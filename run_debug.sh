@@ -42,8 +42,8 @@ mkdir -p sim programs/build build/logs
 echo "Building MIST-EP2 Debug-Module testbench (-DRISCV_DEBUG)..."
 build_sim build/logs/debug-iverilog.log \
   "$IVL" -g2012 -DRISCV_DEBUG -I "$G" -I rtl -o sim/tb_mist_ep2_debug \
-  "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_muldiv.sv" \
-  "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
+  "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_muldiv.sv" \
+  "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
   rtl/mist_ep2_core.sv tb/tb_mist_ep2_debug.sv
 
 HEX="$(pwd)/programs/build/mist_ep2_debug.hex"

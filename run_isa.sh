@@ -62,8 +62,8 @@ echo "Building MIST-EP2 ISA-compliance simulation (mist_ep2_core + mist_ep2_isa_
 if [ ! -x sim/Vtb_mist_ep2_isa ]; then
   $VERILATOR --binary --timing -Wno-lint -Wno-UNOPTFLAT -Wno-fatal \
     -I"$G" -Irtl \
-    "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_muldiv.sv" \
-    "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
+    "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_muldiv.sv" \
+    "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
     rtl/mist_ep2_core.sv tb/mist_ep2_isa_soc.sv tb/tb_mist_ep2_isa.sv \
     --top-module tb_mist_ep2_isa -o "$(pwd)/sim/Vtb_mist_ep2_isa" > "$BUILD/verilator_build.log" 2>&1 || true
 fi
@@ -74,8 +74,8 @@ if [[ -x sim/Vtb_mist_ep2_isa ]]; then
 else
   echo "Verilator binary not found, falling back to Icarus..."
   "$IVL" -g2012 -I "$G" -I rtl -o sim/tb_mist_ep2_isa \
-    "$G/gandiva_pkg.sv" "$G/gandiva_alu.sv" "$G/gandiva_muldiv.sv" \
-    "$G/gandiva_immgen.sv" "$G/gandiva_rvc.sv" \
+    "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_muldiv.sv" \
+    "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
     rtl/mist_ep2_core.sv tb/mist_ep2_isa_soc.sv tb/tb_mist_ep2_isa.sv \
     > "$BUILD/iverilog.log" 2>&1
   SIM_RUNNER="$VVP sim/tb_mist_ep2_isa"

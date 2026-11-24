@@ -1,0 +1,93 @@
+{
+  "core": "MIST-EP2",
+  "isa": "RV32IMAC + 8-Lane SIMT",
+  "regression": {
+    "status": "PASS",
+    "targets_executed": [
+      {
+        "target": "build.sh",
+        "exit_code": 0,
+        "pass_lines": 3,
+        "fail_lines": 0,
+        "verdict": "PASS"
+      },
+      {
+        "target": "run_debug.sh",
+        "exit_code": 0,
+        "pass_lines": 1,
+        "fail_lines": 3,
+        "verdict": "PASS"
+      },
+      {
+        "target": "run_isa.sh",
+        "exit_code": 0,
+        "pass_lines": 61,
+        "fail_lines": 0,
+        "verdict": "PASS"
+      },
+      {
+        "target": "run_rvfi.sh",
+        "exit_code": 0,
+        "pass_lines": 1,
+        "fail_lines": 39,
+        "verdict": "PASS"
+      }
+    ]
+  },
+  "benchmarks": {
+    "coremark": {
+      "workload": "CoreMark 1.0",
+      "iterations": 10,
+      "total_cycles": 7337423,
+      "cycles_per_iteration": 733742.3,
+      "coremark_per_mhz": 1.3629,
+      "sim_cycles": 7404894,
+      "validation": "PASS",
+      "crc_pass": true,
+      "crc_values": {
+        "seedcrc": "0xe9f5",
+        "crclist": "0xe714",
+        "crcmatrix": "0x1fd7",
+        "crcstate": "0x8e3a",
+        "crcfinal": "0xfcaf"
+      }
+    },
+    "dhrystone": {
+      "workload": "Dhrystone 2.1",
+      "runs": 1000,
+      "total_cycles": 1106071,
+      "retired_instructions": 492031,
+      "cpi": 2.247,
+      "dhrystones_per_sec_per_mhz": 904,
+      "dmips_per_mhz": 0.514,
+      "sim_cycles": 1245578,
+      "validation": "PASS"
+    }
+  },
+  "isa_tests": {
+    "suites": ["rv32ui", "rv32um", "rv32ua", "rv32uc"],
+    "total_executed": 61,
+    "total_passed": 61,
+    "total_failed": 0,
+    "total_skipped": 0,
+    "total_suite": 61,
+    "unsupported_suites": [
+      {
+        "suite": "rv32mi",
+        "reason": "the machine-mode suite needs CSRs (mtvec/mepc/mcause/mstatus), MRET and taken exceptions; mist_ep2_core decodes the whole SYSTEM opcode as a NOP and has no trap machinery (rtl/mist_ep2_core.sv, 'OP_SYSTEM: ; // treat as nop')"
+      },
+      {
+        "suite": "rv32si",
+        "reason": "supervisor suite: MIST-EP2 implements neither S-mode nor virtual memory"
+      },
+      {
+        "suite": "rv32uf rv32ud",
+        "reason": "MIST-EP2 has no floating-point unit (integer SIMT lanes only)"
+      },
+      {
+        "suite": "rv32uzb* rv32uzicond",
+        "reason": "MIST-EP2 implements no bit-manipulation or Zicond extensions"
+      }
+    ]
+  }
+}

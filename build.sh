@@ -2,13 +2,14 @@
 # ============================================================================
 # build.sh — build & run MIST-EP2 (RV32IMAC 8-lane SIMT GPU core).
 #
-#   ./build.sh [sim|coremark|dhrystone|bench|isa|clean]
+#   ./build.sh [sim|coremark|dhrystone|bench|isa|arch|arch-sim|clean]
 #
 #   sim / default   build & run GPU smoke & 8-lane SIMT tests via Verilator
 #   coremark        run CoreMark 1.0 benchmark (10 iterations via Verilator)
 #   dhrystone       run Dhrystone 2.1 benchmark (cycle-accurate Verilator)
 #   bench           run full Verilator benchmark suite (CoreMark + Dhrystone + report)
 #   isa             run official Berkeley riscv-tests ISA suite
+#   arch            run the official riscv-arch-test suite (arch-sim: build only)
 #   clean           remove simulation and build artifacts
 # ============================================================================
 set -euo pipefail
@@ -51,6 +52,24 @@ if [[ -z "$GCC" ]]; then
 fi
 
 mkdir -p sim programs/build build/logs
+
+# ---- RISC-V Architecture Test (official riscv-arch-test 2.7.4) ---------------
+if [[ "$ACTION" == "arch-sim" || "$ACTION" == "arch" ]]; then
+  mkdir -p sim
+  echo "Building MIST-EP2 (scalar RV32IMAC control core) architecture-test simulator..."
+  "$VERILATOR" --binary --timing -Wno-lint -Wno-UNOPTFLAT -Wno-fatal -j 0 \
+    -I"$G" -Irtl -Itb \
+    "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_muldiv.sv" \
+    "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
+    rtl/mist_ep2_core.sv tb/mist_ep2_isa_soc.sv \
+    tb/tb_mist_ep2_arch.sv --top-module tb_mist_ep2_arch --Mdir sim -o tb_mist_ep2_arch \
+    > sim/verilator_arch.log 2>&1 || { cat sim/verilator_arch.log; echo "ERROR: arch simulator build failed"; exit 1; }
+  if [[ "$ACTION" == "arch" ]]; then
+    echo "Running RISC-V Architecture Test suite..."
+    exec "$PYTHON" arch-test/run_arch_test.py "${@:2}"
+  fi
+  exit 0
+fi
 
 # ---- Benchmark Targets -----------------------------------------------------
 if [[ "$ACTION" == "dhrystone" ]]; then

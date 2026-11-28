@@ -160,6 +160,18 @@ module mist_ep2_core
   // -------------------------------------------------------------------------
   // Custom SIMT opcode / funct7 map
   // -------------------------------------------------------------------------
+`ifdef FORMAL_SLANG
+  // yosys-slang needs these declared before their first use in the FSM.
+  logic [63:0]     rvfi_order_r;      // order value presented WITH current valid
+  logic [63:0]     rvfi_order_ctr;    // free-running next-order counter
+  logic            rvfi_valid_r;
+  logic [31:0]     rvfi_insn_r;
+  logic [4:0]      rvfi_rs1a_r, rvfi_rs2a_r, rvfi_rda_r;
+  logic [XLEN-1:0] rvfi_rs1v_r, rvfi_rs2v_r, rvfi_rdv_r;
+  logic [XLEN-1:0] rvfi_pcr_r, rvfi_pcw_r;
+  logic [XLEN-1:0] rvfi_memaddr_r, rvfi_memrd_r, rvfi_memwd_r;
+  logic [3:0]      rvfi_memrmask_r, rvfi_memwmask_r;
+`endif
   localparam logic [6:0] OP_CUSTOM0 = 7'b0001011;   // 0x0B
   localparam logic [6:0] F7_VSETMASK = 7'h00;
   localparam logic [6:0] F7_VBCAST   = 7'h01;
@@ -795,6 +807,7 @@ module mist_ep2_core
   // present on the same cycle as rvfi_valid (== retire_valid).  Single
   // in-order channel: mist_ep2 retires exactly one instruction per commit().
   // =========================================================================
+`ifndef FORMAL_SLANG
   logic [63:0]     rvfi_order_r;      // order value presented WITH current valid
   logic [63:0]     rvfi_order_ctr;    // free-running next-order counter
   logic            rvfi_valid_r;
@@ -804,6 +817,7 @@ module mist_ep2_core
   logic [XLEN-1:0] rvfi_pcr_r, rvfi_pcw_r;
   logic [XLEN-1:0] rvfi_memaddr_r, rvfi_memrd_r, rvfi_memwd_r;
   logic [3:0]      rvfi_memrmask_r, rvfi_memwmask_r;
+`endif
 
   // Combinational mem masks at commit time.  For a misaligned 2-beat access we
   // report the aligned base word + beat0 (low-word) mask.  Loads and stores use

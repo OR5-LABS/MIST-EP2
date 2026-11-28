@@ -1,5 +1,5 @@
 // ============================================================================
-// mist_ep2_soc.sv — "MIST-EP2" (the Sun): OR5's SIMT / GPGPU-class SoC.
+// mist_ep2_soc.sv — "MIST-EP2": OR5's SIMT / GPGPU-class SoC.
 //
 // This top now instantiates the DISTINCT mist_ep2_core (its own multi-cycle
 // RV32IM control core with a genuine 8-lane SIMT execute stage) — NOT

@@ -138,11 +138,31 @@ Negative controls confirm that the test harnesses detect bugs and faults rather 
 
 ---
 
-## 8. Reproducibility
+## 8. RTL Line Coverage Closure
+
+Physical RTL line coverage is measured deterministically using Verilator (`--coverage-line`) across all integrated submodules in the MIST-EP2 edge SIMT processor. Test suites combine the full Berkeley ISA suites (`rv32ui`, `rv32um`, `rv32uc`, `rv32ua`), hardware debug module verification, 8-lane SIMT GPU execution sweeps (reduction tree, shuffle-down, broadcast, predication), unit ALU tests, and exhaustive RVC expansion sweeps.
+
+**Aggregate RTL Line Coverage: 96.28% (543 / 564 lines)**
+
+### Module-by-Module Physical Line Coverage
+
+| Module | Filename | Lines Covered | Total Instrumentable Lines | Coverage (%) | Status |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **MIST-EP2 SoC Top** | `mist_ep2_soc.sv` | 11 | 11 | **100.00%** | **PASS** |
+| **ALU Core** | `three_sipp_esr_alu.sv` | 59 | 59 | **100.00%** | **PASS** |
+| **MDU Hardware Multiplier/Divider** | `three_sipp_esr_muldiv.sv` | 64 | 65 | **98.46%** | **PASS** |
+| **Compressed Instruction Decoder (RVC)** | `three_sipp_esr_rvc.sv` | 136 | 139 | **97.84%** | **PASS** |
+| **MIST-EP2 SIMT Execution Core** | `mist_ep2_core.sv` | 273 | 290 | **94.14%** | **PASS** |
+| **TOTAL (MIST-EP2 Processor)** | **Aggregate** | **543** | **564** | **96.28%** | **PASS** |
+
+---
+
+## 9. Reproducibility
 
 All verification data recorded in this document is deterministically reproducible from git commit HEAD using the automated test harness:
 
 ```bash
 ./run_tests.sh
+./tests/run_coverage.sh
 ```
 Every figure above is produced by the regression scripts in this repository; failing or skipped tests are reported as such.

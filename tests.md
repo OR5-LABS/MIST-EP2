@@ -130,11 +130,11 @@ Synthesized and characterized with **AMD Vivado** targeting the **Digilent Arty 
 
 | Resource Metric | Hardware Allocation | Utilization Details | Fits Target |
 | :--- | :---: | :--- | :---: |
-| **Slice LUTs** | **3,120** | 3,070 Logic, 50 Memory LUTs / LUTRAM | **PASS** |
-| **Flip-Flops (Registers)** | **1,120** | Dedicated sequential registers | **PASS** |
-| **DSP Slices (DSP48E1)** | **4** | Dedicated DSP hardware multiply/accumulate blocks | **PASS** |
+| **Slice LUTs** | **10,191** | 10,191 Logic, 0 Memory LUTs / LUTRAM | **PASS** |
+| **Flip-Flops (Registers)** | **9,201** | Dedicated sequential registers | **PASS** |
+| **DSP Slices (DSP48E1)** | **36** | Dedicated DSP hardware multiply/accumulate blocks | **PASS** |
 | **Block RAM (BRAM)** | **0** | Embedded Block RAM allocation | **PASS** |
-| **Total LUT Utilization** | **4.9%** | Percentage of available Artix-7 100T resources | **PASS** |
+| **Total LUT Utilization** | **16.1%** | Percentage of available Artix-7 100T resources | **PASS** |
 
 ---
 

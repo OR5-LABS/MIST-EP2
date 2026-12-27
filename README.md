@@ -13,7 +13,7 @@
 
 </div>
 
-A GPU-class **RV32IMAC** SIMT (Single Instruction, Multiple Threads) core written in SystemVerilog. Built around a deterministic multi-cycle control state machine, it couples a scalar master core (Lane 0) with an 8-lane parallel integer engine, a 4-deep hardware divergence mask stack, inter-lane warp shuffle, and parallel adder-tree reduction to accelerate data-parallel compute kernels, image processing, and numerical physics.
+An **RV32IMAC** SIMT (Single Instruction, Multiple Threads) core for data-parallel kernels, image processing and numerical physics.
 
 ![diagram](diagram.svg)
 
@@ -37,18 +37,16 @@ A GPU-class **RV32IMAC** SIMT (Single Instruction, Multiple Threads) core writte
 
 ## Features
 
-- **Predictable, Zero-Hazard Control FSM:** The scalar master core (Lane 0) executes control flow, branches, jumps, and memory transactions without pipeline bubbles or speculative side-channels
-- **8-Way Integer SIMT Datapath:** One instruction stream dispatched across 8 parallel ALU lanes with bitmask predication on commits
-- **Hardware Divergence Management:** Depth-4 execution mask stack handles branch divergence and reconvergence (`VPUSH` on branch condition, `VELSE` for the alternate path, `VPOP` on reconvergence)
-- **Inter-Lane Communication:** Scalar-to-vector broadcast (`VBCAST`), intra-warp shuffle down (`VSHFLDN`), and logarithmic adder-tree sum reduction (`VREDSUM`)
-- **Hardware-Resolved Misalignment:** Memory requests spanning word boundaries are sequenced into two bus beats without software traps
-- **Clean Synthesizable RTL:** Pure SystemVerilog with no proprietary IP, verified across Icarus Verilog, Verilator, and Vivado
+- **Scalar control:** lane 0 executes control flow, branches, jumps and memory accesses for all lanes
+- **Divergence:** `VPUSH` enters a branch path, `VELSE` switches to the other one, `VPOP` rejoins them
+- **Misaligned loads and stores** complete in hardware as two memory accesses, without a trap
+- **Plain SystemVerilog** without proprietary IP
 
 ---
 
 ## Resource Utilization
 
-Synthesized and implemented using **AMD Vivado** targeting the **Arty A7-100T** (`xc7a100tcsg324-1`) evaluation board.
+Synthesized and implemented using **AMD Vivado** for the `xc7a100tcsg324-1`.
 
 | Configuration | LUTs | BRAM | DSP |
 | :--- | :---: | :---: | :---: |
@@ -60,7 +58,7 @@ Synthesized and implemented using **AMD Vivado** targeting the **Arty A7-100T** 
 
 Measured on FPGA **Arty A7-100T**.
 
-| Benchmark | FPGA (Arty A7-100T) |
+| Benchmark | Result |
 | :--- | :--- |
 | **CoreMark 1.0** (10 iter) | **1.39 CoreMark/MHz** @ 25 MHz |
 | **Dhrystone 2.1** (1,000 runs) | **0.489 DMIPS/MHz** @ 12.5 MHz |
@@ -77,26 +75,13 @@ Detailed results: **[tests.md](tests.md)**
 | **Icarus Verilog** | 12.0 or later | Core simulation (`iverilog` / `vvp`) |
 | **Python** | 3.10 or later | Test-program builders and co-simulation |
 | **RISC-V GCC** | 13.0 or later (`riscv-none-elf-*` or `riscv64-unknown-elf-*`) | Compiling firmware and test programs |
-| **Vivado** | 2023.2 *(optional)* | FPGA synthesis and implementation for Digilent Arty A7-100T (xc7a100tcsg324-1) |
+| **Vivado** | 2023.2 *(optional)* | FPGA builds |
 
 Set `RISCV_TC=/path/to/toolchain/bin` to point at a non-`PATH` toolchain.
 
 ---
 
 ## Build & Test
-
-A single top-level **Makefile** covers the most common workflows. For fine-grained control every action is also available directly through `build.sh`.
-
-### Makefile targets
-
-```bash
-make              # compile RTL + run GPU smoke & 8-lane SIMT tests
-make test         # full regression check against tests/expected.txt
-make clean        # remove simulation and build artifacts
-make help         # list all targets
-```
-
-### All `build.sh` actions
 
 ```bash
 ./build.sh sim        # GPU smoke & 8-lane SIMT tests
@@ -106,7 +91,7 @@ make help         # list all targets
 ./run_tests.sh        # full regression battery checked against tests/expected.txt
 ```
 
-For in depth results and per-test details: **[tests.md](tests.md)**.
+`make` runs the smoke test; `make help` lists the shortcuts for the other scripts.
 
 ---
 
@@ -148,9 +133,6 @@ All SIMT instructions use the RISC-V custom-0 major opcode (`0x0B`).
 
 ```
 MIST-EP2/
-├── Makefile                    top-level build & test entry point
-├── build.sh                    fine-grained simulation & test driver
-├── tests.md                    comprehensive verification & test report
 ├── rtl/
 │   ├── mist_ep2_core.sv        multi-cycle RV32IMAC core with 8 SIMT lanes
 │   └── mist_ep2_soc.sv         minimal reference SoC with Harvard memories

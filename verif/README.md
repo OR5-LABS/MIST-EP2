@@ -18,9 +18,8 @@ a file system that can execute files, `$ACT` the riscv-arch-test checkout.
 
 ```bash
 verif/tb/build.sh . $W/vt
-python3 verif/act/mkconfig.py $ACT $W/cfg <gcc prefix> <sail_riscv_sim>
-(cd $ACT && CONFIG_FILES=$W/cfg/test_config.yaml WORKDIR=$W/actwork \
-  make)
+python3 verif/act/mkconfig.py $ACT $W/cfg 0 <gcc prefix> <sail_riscv_sim>
+(cd $ACT && CONFIG_FILES=$W/cfg/test_config.yaml WORKDIR=$W/actwork make)
 verif/act/run.sh $W/vt/obj/vtop $W/actwork/mist-ep2/elfs $W/results
 ```
 

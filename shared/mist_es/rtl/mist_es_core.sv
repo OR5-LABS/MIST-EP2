@@ -37,7 +37,8 @@ module mist_es_core
   // LR/SC and AMO instructions; not available together with SECURE (no PMP check of them)
   parameter bit ATOMIC = 1'b1,
   // a vector unit is connected to the vec_* ports (mstatus.VS, misa.X); not together with SECURE
-  parameter bit VEC    = 1'b0
+  parameter bit VEC    = 1'b0,
+  parameter bit VS     = VEC       // mstatus.VS exists (0: the unit has no RVV state)
 )(
   input  logic              clk,
   input  logic              rst,
@@ -425,7 +426,7 @@ module mist_es_core
   wire        csr_we_eff    = dbg_mode ? dbg_csr_we   : (state==S_EXEC && csr_do_write && !ex_trap && !rf_err);
   wire [XLEN-1:0] csr_wdata_eff = dbg_mode ? dbg_ar_wdata : csr_wval;
 
-  mist_es_csr #(.MISA_VAL((32'b01<<30)|(1<<8)|(1<<12)|(1<<2)|32'(ATOMIC && !SECURE)|(32'(VEC)<<23)), .VS(VEC),  // RV32IM(A)C
+  mist_es_csr #(.MISA_VAL((32'b01<<30)|(1<<8)|(1<<12)|(1<<2)|32'(ATOMIC && !SECURE)|(32'(VEC)<<23)), .VS(VS),  // RV32IM(A)C
                 .U_MODE(SECURE), .TW_BIT(SECURE), .PMP_REGIONS(SECURE ? NPMP : 0)) u_csr (
     .clk(clk), .rst(rst), .stop(dbg_mode),
     .csr_addr(csr_addr_eff), .csr_rdata(csr_rdata),

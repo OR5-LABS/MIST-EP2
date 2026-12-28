@@ -1,3 +1,3 @@
 # sourced by the scripts: K = directory of the scalar core, F = all RTL files of the core in compile order
 K=shared/mist_es/rtl; F=$K/mist_es_pkg.sv; for m in alu branch csr decode immgen muldiv pmp regfile regfile_ecc rvc core; do F="$F $K/mist_es_$m.sv"; done
-F="$F rtl/mist_ep1_vregfile.sv rtl/mist_ep1_vec.sv rtl/mist_ep1_core.sv"
+F="$F rtl/mist_ep2_simt.sv rtl/mist_ep2_core.sv"

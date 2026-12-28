@@ -1,4 +1,4 @@
 build.sh 0 4 0
 run_debug.sh 0 2 0
-run_negative.sh 0 0 9
+run_negative.sh 0 0 8
 run_simt.sh 0 1 0

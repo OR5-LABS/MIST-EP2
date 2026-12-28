@@ -24,8 +24,8 @@ The lanes 1 to 7 are written in the cycle after the last step, before the next i
 | Instruction | Clock cycles |
 | :--- | :---: |
 | Scalar, most / load / multiply | 2 / 3 / 4 |
-| SIMT, except the two below | @@C1@@ |
-| `VMUL`, `VREDSUM` | @@C2@@ |
+| SIMT, except the two below | 4 |
+| `VMUL`, `VREDSUM` | 5 |
 
 - **Lane registers:** two copies of 32 × 32 bits for each lane, in a form that fits the memory blocks of FPGAs.
 - **Multipliers:** one for each lane, low 32 bits of the product.

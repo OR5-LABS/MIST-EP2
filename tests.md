@@ -23,7 +23,7 @@ below belong to RTL commit `0014505`. Simulator: Verilator 5.036.
 | `build.sh` | Directed programs: scalar core, two programs for the SIMT instructions, and the rules below | 4 | 0 |
 | `run_simt.sh` | 40 random SIMT programs of 5,000 steps: every write of a scalar register, and at the end every register of every lane, against a model in Python | 1 | 0 |
 | `run_debug.sh` | Halt, resume, register and CSR access, with a negative control | 2 | 0 |
-| `run_negative.sh` | Damaged programs and values are detected | 0 | 9 |
+| `run_negative.sh` | Damaged programs and values are detected | 0 | 8 |
 
 `programs/simt_rules.S`:
 

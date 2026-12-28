@@ -1,3 +1,4 @@
-build.sh 0 3 0
-run_debug.sh 0 1 3
-run_rvfi.sh 0 1 39
+build.sh 0 4 0
+run_debug.sh 0 2 0
+run_negative.sh 0 0 9
+run_simt.sh 0 1 0

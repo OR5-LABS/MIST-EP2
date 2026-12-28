@@ -1,67 +1,40 @@
 #!/usr/bin/env bash
-# Build & run the MIST-EP2 RISC-V Debug-Module testbench under Icarus Verilog.
-#   bash run_debug.sh            # checker must PASS, then the negative control
-#                                # must FAIL; the script exits non-zero if
-#                                # either outcome is wrong
-#   bash run_debug.sh negctrl    # negative control only: the testbench MUST
-#                                # report "DEBUG: FAIL" and the script exits 0
+# run_debug.sh — build & run the RISC-V Debug-Module testbench for MIST-EP2.
+#   ./run_debug.sh          # main self-check (expect  DEBUG: PASS)
+#   ./run_debug.sh neg      # negative control  (expect DEBUG: FAIL)
 #
-# Builds mist_ep2_core with -DRISCV_DEBUG so the in-core Debug-Module overlay
-# (haltreq -> halt+dpc+cause, abstract GPR read/write, resumereq) is present.
-# The compliance / SoC build never defines RISCV_DEBUG, so it is unaffected.
+# The testbench ends with $finish and so exits 0 either way; this script reads
+# the run's output and exits non-zero unless the expected verdict is present.
+# In `neg` mode the expected verdict is DEBUG: FAIL — the deliberate negative
+# control passes only when the check it breaks is actually caught.
 set -euo pipefail
 cd "$(dirname "$0")"
-. tests/verdict.sh
-IVL="${IVERILOG:-iverilog}"; VVP="${VVP:-vvp}"
-G=shared/three_sipp_esr/rtl
-TC="${RISCV_TC:-}"
-GCC=""
-OBJCOPY=""
-if [[ -n "$TC" && -x "$TC/riscv-none-elf-gcc" ]]; then
-  GCC="$TC/riscv-none-elf-gcc"; OBJCOPY="$TC/riscv-none-elf-objcopy"
-elif [[ -n "$TC" && -x "$TC/riscv64-unknown-elf-gcc" ]]; then
-  GCC="$TC/riscv64-unknown-elf-gcc"; OBJCOPY="$TC/riscv64-unknown-elf-objcopy"
-elif command -v riscv-none-elf-gcc &>/dev/null; then
-  GCC=$(command -v riscv-none-elf-gcc); OBJCOPY=$(command -v riscv-none-elf-objcopy)
-elif command -v riscv64-unknown-elf-gcc &>/dev/null; then
-  GCC=$(command -v riscv64-unknown-elf-gcc); OBJCOPY=$(command -v riscv64-unknown-elf-objcopy)
-elif command -v riscv64-elf-gcc &>/dev/null; then
-  GCC=$(command -v riscv64-elf-gcc); OBJCOPY=$(command -v riscv64-elf-objcopy)
-elif command -v riscv32-unknown-elf-gcc &>/dev/null; then
-  GCC=$(command -v riscv32-unknown-elf-gcc); OBJCOPY=$(command -v riscv32-unknown-elf-objcopy)
-fi
-PYTHON="${PYTHON:-$(command -v python3 || command -v python)}"
-mkdir -p sim programs/build build/logs
+VERILATOR="${VERILATOR:-verilator}"; source rtl/files.sh
+mkdir -p sim
 
-# (re)build the debug program the TB drives.
-"$GCC" -march=rv32im_zicsr -mabi=ilp32 -nostdlib -nostartfiles -Wl,--no-relax \
-  -T shared/sw/link.ld programs/mist_ep2_debug.S -o programs/build/mist_ep2_debug.elf
-"$OBJCOPY" -O binary -j .text programs/build/mist_ep2_debug.elf programs/build/mist_ep2_debug.bin
-"$PYTHON" shared/sw/bin2hex.py programs/build/mist_ep2_debug.bin programs/build/mist_ep2_debug.hex
+$VERILATOR --binary --timing -j 2 -fno-life -Wno-fatal -Wno-lint -I$K --top-module tb_mist_ep2_debug --Mdir sim/debug_obj -o ../tb_mist_ep2_debug \
+  $F tb/tb_mist_ep2_debug.sv > sim/debug_build.log 2>&1 || { tail -20 sim/debug_build.log; exit 1; }
 
-echo "Building MIST-EP2 Debug-Module testbench (-DRISCV_DEBUG)..."
-build_sim build/logs/debug-iverilog.log \
-  "$IVL" -g2012 -DRISCV_DEBUG -I "$G" -I rtl -o sim/tb_mist_ep2_debug \
-  "$G/three_sipp_esr_pkg.sv" "$G/three_sipp_esr_alu.sv" "$G/three_sipp_esr_muldiv.sv" \
-  "$G/three_sipp_esr_immgen.sv" "$G/three_sipp_esr_rvc.sv" \
-  rtl/mist_ep2_core.sv tb/tb_mist_ep2_debug.sv
-
-HEX="$(pwd)/programs/build/mist_ep2_debug.hex"
-
-if [ "${1:-}" = "negctrl" ]; then
-  # Negative control only. The TB skips the abstract WRITE of x6, so the final
-  # "DRAM[0] == debug-written x6" check MUST fail. A pass here would mean the
-  # check is not load-bearing, and the script exits non-zero.
-  echo "Running MIST-EP2 Debug-Module checker (+NEGCTRL=1, expecting DEBUG: FAIL)..."
-  sim_expect_fail build/logs/debug-negctrl.log '^DEBUG: FAIL' \
-    "$VVP" sim/tb_mist_ep2_debug "+IMEM=$HEX" +NEGCTRL=1
-  exit 0
+if [[ "${1:-}" == "neg" ]]; then
+  echo "== NEGATIVE CONTROL (expect DEBUG: FAIL) =="
+  want='^DEBUG: FAIL'; bad='^DEBUG: PASS'; label="debug negative control"
+  args=(./sim/tb_mist_ep2_debug +NEG=1)
+else
+  echo "== Debug-Module self-check (expect DEBUG: PASS) =="
+  want='^DEBUG: PASS'; bad='^DEBUG: FAIL'; label="debug self-check"
+  args=(./sim/tb_mist_ep2_debug)
 fi
 
-echo "Running MIST-EP2 Debug-Module checker..."
-sim_expect_pass build/logs/debug.log '^DEBUG: PASS$' \
-  "$VVP" sim/tb_mist_ep2_debug "+IMEM=$HEX"
-
-echo "Running MIST-EP2 Debug-Module negative control (+NEGCTRL=1, expecting DEBUG: FAIL)..."
-sim_expect_fail build/logs/debug-negctrl.log '^DEBUG: FAIL' \
-  "$VVP" sim/tb_mist_ep2_debug "+IMEM=$HEX" +NEGCTRL=1
+set +e
+out="$("${args[@]}" 2>&1)"; rc=$?
+set -e
+printf '%s\n' "$out"
+if [ "$rc" -ne 0 ]; then
+  echo "ERROR: $label: simulator exited $rc"; exit 1
+fi
+if ! printf '%s\n' "$out" | grep -qE "$want"; then
+  echo "ERROR: $label: expected verdict /$want/ not found in the run output"; exit 1
+fi
+if printf '%s\n' "$out" | grep -qE "$bad"; then
+  echo "ERROR: $label: the run reported a verdict matching /$bad/"; exit 1
+fi

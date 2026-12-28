@@ -1,126 +1,63 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" font-family="Helvetica, Arial, sans-serif" font-size="14">
-<defs>
-<marker id="r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#d62828"/></marker>
-<marker id="k" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker>
-<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#1d3557"/></marker>
-<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#2a9d8f"/></marker>
-</defs>
-<rect width="960" height="460" fill="#ffffff"/>
-<text transform="translate(30 230) rotate(-90)" text-anchor="middle" font-size="24" font-weight="bold" fill="#111">MIST-EP2 (RV32IMAC + 8-Lane SIMT)</text>
-<g transform="translate(35 0)">
-
-<!-- return arcs -->
-<path d="M480 65 V36 H90 V150" fill="none" stroke="#d62828" stroke-width="2.5" marker-end="url(#r)"/>
-<text x="285" y="30" text-anchor="middle" fill="#d62828" font-weight="bold">LOAD / STORE / AMO done → next instruction</text>
-
-<path d="M260 150 C245 90 140 90 115 150" fill="none" stroke="#d62828" stroke-width="2.5" marker-end="url(#r)"/>
-<text x="190" y="82" text-anchor="middle" fill="#d62828" font-weight="bold">Scalar ALU / branch / jump</text>
-
-<path d="M480 260 V330 H140 V212" fill="none" stroke="#d62828" stroke-width="2.5" marker-end="url(#r)"/>
-<text x="310" y="345" text-anchor="middle" fill="#d62828" font-weight="bold">Scalar Mul / Div done → next instruction</text>
-
-<!-- forward transitions -->
-<line x1="172" y1="180" x2="218" y2="180" stroke="#111" stroke-width="2.5" marker-end="url(#k)"/>
-<line x1="322" y1="162" x2="426" y2="95" stroke="#111" stroke-width="2.5" marker-end="url(#k)"/>
-<text x="380" y="112" text-anchor="end" font-weight="bold" fill="#111" transform="rotate(-18 380 112)">load / store / AMO</text>
-
-<line x1="322" y1="190" x2="426" y2="235" stroke="#111" stroke-width="2.5" marker-end="url(#k)"/>
-<text x="360" y="222" text-anchor="start" font-weight="bold" fill="#111" transform="rotate(18 360 222)">mul / div</text>
-
-<line x1="322" y1="180" x2="560" y2="180" stroke="#2a9d8f" stroke-width="2.5" marker-end="url(#g)"/>
-<text x="440" y="172" text-anchor="middle" font-weight="bold" fill="#2a9d8f">Custom-0 SIMT Dispatch</text>
-
-<!-- States -->
-<g transform="translate(68 150)">
-  <rect width="104" height="62" rx="8" fill="#e8f4f8" stroke="#1d3557" stroke-width="2"/>
-  <text x="52" y="28" text-anchor="middle" font-weight="bold" fill="#1d3557">FETCH</text>
-  <text x="52" y="46" text-anchor="middle" font-size="12" fill="#555">RVC decompress</text>
-</g>
-
-<g transform="translate(218 150)">
-  <rect width="104" height="62" rx="8" fill="#e8f4f8" stroke="#1d3557" stroke-width="2"/>
-  <text x="52" y="28" text-anchor="middle" font-weight="bold" fill="#1d3557">EXEC</text>
-  <text x="52" y="46" text-anchor="middle" font-size="12" fill="#555">ALU &amp; Decode</text>
-</g>
-
-<g transform="translate(426 65)">
-  <rect width="112" height="62" rx="8" fill="#fdf0ed" stroke="#d62828" stroke-width="2"/>
-  <text x="56" y="26" text-anchor="middle" font-weight="bold" fill="#d62828">MEM</text>
-  <text x="56" y="44" text-anchor="middle" font-size="11" fill="#777">Split Misalign/AMO</text>
-</g>
-
-<g transform="translate(426 215)">
-  <rect width="112" height="62" rx="8" fill="#fdf0ed" stroke="#d62828" stroke-width="2"/>
-  <text x="56" y="26" text-anchor="middle" font-weight="bold" fill="#d62828">MD</text>
-  <text x="56" y="44" text-anchor="middle" font-size="11" fill="#777">Mul/Div (iterative)</text>
-</g>
-
-<!-- 8-Lane SIMT Subsystem -->
-<g transform="translate(560 55)">
-  <rect width="335" height="375" rx="12" fill="#f0fbf9" stroke="#2a9d8f" stroke-width="2.5"/>
-  <text x="167" y="30" text-anchor="middle" font-size="16" font-weight="bold" fill="#1b4d3e">8-Lane SIMT Execution Engine</text>
-  
-  <!-- Active Mask & Divergence Stack -->
-  <g transform="translate(18 45)">
-    <rect width="298" height="58" rx="6" fill="#ffffff" stroke="#2a9d8f" stroke-width="1.5"/>
-    <text x="149" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#2a9d8f">Divergence Control &amp; Mask Stack</text>
-    <text x="149" y="42" text-anchor="middle" font-size="11" fill="#555">Active Mask [7:0] | 4-Deep Stack: VPUSH / VELSE / VPOP</text>
-  </g>
-
-  <!-- 8 Lanes grid -->
-  <g transform="translate(18 118)">
-    <g transform="translate(0 0)">
-      <rect width="68" height="50" rx="4" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
-      <text x="34" y="20" text-anchor="middle" font-size="11" font-weight="bold" fill="#0369a1">Lane 0</text>
-      <text x="34" y="38" text-anchor="middle" font-size="10" fill="#475569">ALU (Ctrl)</text>
-    </g>
-    <g transform="translate(76 0)">
-      <rect width="68" height="50" rx="4" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
-      <text x="34" y="20" text-anchor="middle" font-size="11" font-weight="bold" fill="#0369a1">Lane 1</text>
-      <text x="34" y="38" text-anchor="middle" font-size="10" fill="#475569">ALU (Pred)</text>
-    </g>
-    <g transform="translate(152 0)">
-      <rect width="68" height="50" rx="4" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
-      <text x="34" y="20" text-anchor="middle" font-size="11" font-weight="bold" fill="#0369a1">Lane 2</text>
-      <text x="34" y="38" text-anchor="middle" font-size="10" fill="#475569">ALU (Pred)</text>
-    </g>
-    <g transform="translate(228 0)">
-      <rect width="68" height="50" rx="4" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
-      <text x="34" y="20" text-anchor="middle" font-size="11" font-weight="bold" fill="#0369a1">Lane 3</text>
-      <text x="34" y="38" text-anchor="middle" font-size="10" fill="#475569">ALU (Pred)</text>
-    </g>
-    <g transform="translate(0 58)">
-      <rect width="68" height="50" rx="4" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
-      <text x="34" y="20" text-anchor="middle" font-size="11" font-weight="bold" fill="#0369a1">Lane 4</text>
-      <text x="34" y="38" text-anchor="middle" font-size="10" fill="#475569">ALU (Pred)</text>
-    </g>
-    <g transform="translate(76 58)">
-      <rect width="68" height="50" rx="4" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
-      <text x="34" y="20" text-anchor="middle" font-size="11" font-weight="bold" fill="#0369a1">Lane 5</text>
-      <text x="34" y="38" text-anchor="middle" font-size="10" fill="#475569">ALU (Pred)</text>
-    </g>
-    <g transform="translate(152 58)">
-      <rect width="68" height="50" rx="4" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
-      <text x="34" y="20" text-anchor="middle" font-size="11" font-weight="bold" fill="#0369a1">Lane 6</text>
-      <text x="34" y="38" text-anchor="middle" font-size="10" fill="#475569">ALU (Pred)</text>
-    </g>
-    <g transform="translate(228 58)">
-      <rect width="68" height="50" rx="4" fill="#e0f2fe" stroke="#0284c7" stroke-width="1.5"/>
-      <text x="34" y="20" text-anchor="middle" font-size="11" font-weight="bold" fill="#0369a1">Lane 7</text>
-      <text x="34" y="38" text-anchor="middle" font-size="10" fill="#475569">ALU (Pred)</text>
-    </g>
-  </g>
-
-  <!-- Cross-Lane Communications -->
-  <g transform="translate(18 240)">
-    <rect width="298" height="115" rx="6" fill="#ffffff" stroke="#2a9d8f" stroke-width="1.5"/>
-    <text x="149" y="22" text-anchor="middle" font-size="13" font-weight="bold" fill="#2a9d8f">Cross-Lane Interconnect</text>
-    <text x="16" y="46" font-size="11" fill="#333">• <b>VBCAST</b>: Scalar → All 8 Lanes broadcast</text>
-    <text x="16" y="66" font-size="11" fill="#333">• <b>VSHFLDN</b>: Warp Shuffle Down (inter-lane exchange)</text>
-    <text x="16" y="86" font-size="11" fill="#333">• <b>VREDSUM</b>: Parallel adder-tree reduction to Lane 0</text>
-    <text x="16" y="106" font-size="11" fill="#333">• <b>VLANERD / VLANEW</b>: Direct Lane read / write</text>
-  </g>
-</g>
-
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 790 460" font-family="Helvetica, Arial, sans-serif" font-size="14">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#475569"/></marker></defs>
+<rect width="790" height="460" fill="#ffffff"/>
+<rect x="190" y="20" width="580" height="420" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="204" y="42" font-weight="bold" fill="#0f172a">MIST-EP2 core</text>
+<rect x="20" y="80" width="130" height="70" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+<text x="85.0" y="111.0" text-anchor="middle" fill="#0f172a" font-weight="bold">Instruction</text>
+<text x="85.0" y="129.0" text-anchor="middle" font-size="12" fill="#334155">memory</text>
+<rect x="20" y="250" width="130" height="70" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+<text x="85.0" y="281.0" text-anchor="middle" fill="#0f172a" font-weight="bold">Data</text>
+<text x="85.0" y="299.0" text-anchor="middle" font-size="12" fill="#334155">memory</text>
+<rect x="20" y="350" width="130" height="60" rx="6" fill="#f1f5f9" stroke="#475569" stroke-width="1.5"/>
+<text x="85.0" y="367.0" text-anchor="middle" fill="#0f172a" font-weight="bold">Interrupts</text>
+<text x="85.0" y="385.0" text-anchor="middle" font-size="12" fill="#334155">timer, software,</text>
+<text x="85.0" y="403.0" text-anchor="middle" font-size="12" fill="#334155">external</text>
+<rect x="210" y="80" width="150" height="70" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="285.0" y="111.0" text-anchor="middle" fill="#0f172a" font-weight="bold">Fetch</text>
+<text x="285.0" y="129.0" text-anchor="middle" font-size="12" fill="#334155">16-bit expander</text>
+<rect x="400" y="80" width="160" height="70" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="480.0" y="111.0" text-anchor="middle" fill="#0f172a" font-weight="bold">Decode, execute</text>
+<text x="480.0" y="129.0" text-anchor="middle" font-size="12" fill="#334155">ALU, branches</text>
+<rect x="600" y="80" width="150" height="70" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="675.0" y="111.0" text-anchor="middle" fill="#0f172a" font-weight="bold">Registers</text>
+<text x="675.0" y="129.0" text-anchor="middle" font-size="12" fill="#334155">x0 to x31 = lane 0</text>
+<rect x="210" y="250" width="150" height="70" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="285.0" y="281.0" text-anchor="middle" fill="#0f172a" font-weight="bold">Load, store</text>
+<text x="285.0" y="299.0" text-anchor="middle" font-size="12" fill="#334155">atomics</text>
+<rect x="210" y="350" width="150" height="60" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="285.0" y="376.0" text-anchor="middle" fill="#0f172a" font-weight="bold">CSRs, traps</text>
+<text x="285.0" y="394.0" text-anchor="middle" font-size="12" fill="#334155">debug port</text>
+<rect x="400" y="180" width="160" height="50" rx="6" fill="#eff6ff" stroke="#1d4ed8" stroke-width="1.5"/>
+<text x="480.0" y="210.0" text-anchor="middle" fill="#0f172a" font-weight="bold">Multiply, divide</text>
+<rect x="390" y="245" width="365" height="180" rx="10" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5"/>
+<text x="404" y="267" font-weight="bold" fill="#0f172a">SIMT unit</text>
+<rect x="402" y="280" width="42" height="60" rx="6" fill="#f0fdf4" stroke="#15803d" stroke-width="1.5"/>
+<text x="423.0" y="315.0" text-anchor="middle" fill="#0f172a" font-weight="bold">L1</text>
+<rect x="452" y="280" width="42" height="60" rx="6" fill="#f0fdf4" stroke="#15803d" stroke-width="1.5"/>
+<text x="473.0" y="315.0" text-anchor="middle" fill="#0f172a" font-weight="bold">L2</text>
+<rect x="502" y="280" width="42" height="60" rx="6" fill="#f0fdf4" stroke="#15803d" stroke-width="1.5"/>
+<text x="523.0" y="315.0" text-anchor="middle" fill="#0f172a" font-weight="bold">L3</text>
+<rect x="552" y="280" width="42" height="60" rx="6" fill="#f0fdf4" stroke="#15803d" stroke-width="1.5"/>
+<text x="573.0" y="315.0" text-anchor="middle" fill="#0f172a" font-weight="bold">L4</text>
+<rect x="602" y="280" width="42" height="60" rx="6" fill="#f0fdf4" stroke="#15803d" stroke-width="1.5"/>
+<text x="623.0" y="315.0" text-anchor="middle" fill="#0f172a" font-weight="bold">L5</text>
+<rect x="652" y="280" width="42" height="60" rx="6" fill="#f0fdf4" stroke="#15803d" stroke-width="1.5"/>
+<text x="673.0" y="315.0" text-anchor="middle" fill="#0f172a" font-weight="bold">L6</text>
+<rect x="702" y="280" width="42" height="60" rx="6" fill="#f0fdf4" stroke="#15803d" stroke-width="1.5"/>
+<text x="723.0" y="315.0" text-anchor="middle" fill="#0f172a" font-weight="bold">L7</text>
+<rect x="402" y="360" width="190" height="52" rx="6" fill="#fff7ed" stroke="#c2410c" stroke-width="1.5"/>
+<text x="497.0" y="382.0" text-anchor="middle" fill="#0f172a" font-weight="bold">Active mask</text>
+<text x="497.0" y="400.0" text-anchor="middle" font-size="12" fill="#334155">stack of 4 masks</text>
+<rect x="606" y="360" width="138" height="52" rx="6" fill="#fff7ed" stroke="#c2410c" stroke-width="1.5"/>
+<text x="675.0" y="382.0" text-anchor="middle" fill="#0f172a" font-weight="bold">Sum, shift</text>
+<text x="675.0" y="400.0" text-anchor="middle" font-size="12" fill="#334155">across the lanes</text>
+<polyline points="150,115 210,115" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="360,115 400,115" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="560,115 600,115" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
+<polyline points="150,285 210,285" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
+<polyline points="150,380 210,380" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="430,150 430,165 285,165 285,250" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="480,150 480,180" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#a)"/>
+<polyline points="580,115 580,245" fill="none" stroke="#475569" stroke-width="1.6" marker-end="url(#a)" marker-start="url(#a)"/>
 </svg>

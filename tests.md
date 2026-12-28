@@ -7,7 +7,7 @@ below belong to RTL commit `0014505`. Simulator: Verilator 5.036.
 
 | Method | Result |
 | :--- | :--- |
-| Random programs compared with Spike and a model of the lanes, interrupts included | 8,064,000 instructions, 0 differences |
+| Random programs compared with Spike and a model of the lanes, interrupts included | 16,064,000 instructions, 0 differences |
 | Random SIMT programs compared with a second model and with the earlier RTL | 1,200 programs, 4,618,735 register writes, 0 differences |
 | RISC-V architecture tests (`riscv-arch-test` `ff048d2`, Sail 0.17.1 reference) | **145 / 145** |
 | Upstream `riscv-tests` (`d11abcf`) | 76 / 78 |
@@ -44,9 +44,41 @@ Random programs run at the same time on the RTL and on Spike, the RISC-V referen
 C++ executes the SIMT instructions on the registers of Spike. After every instruction the bench compares the address, the register
 result, the memory writes, the trap state, all registers of all lanes, the active mask and the stack.
 
-@@SPIKE@@
+| | |
+| :--- | ---: |
+| Instructions, half of them with wait states on both memory ports | 16,064,000 |
+| Traps | 382,616 |
+| Interrupts | 1,166,770 |
+| SIMT instructions | 1,193,308 |
+| `VLT`, `VPUSH` / `VELSE` / `VPOP` | 130,757 / 42,972 / 89,043 |
+| Push on a full stack | 68,187 |
+| Illegal codes in the SIMT opcode | 64,784 |
+| Differences | 0 |
 
-@@PLANT@@
+Eighteen bugs were planted, one at a time, in copies of the RTL. All were found:
+
+| Planted bug | `build.sh` | `run_simt.sh` | Spike |
+| :--- | :---: | :---: | :---: |
+| Operands of `VSUB` swapped | yes | yes | yes |
+| `VLT` compares unsigned values | no | yes | yes |
+| `VLT` activates lanes that were not active | no | yes | yes |
+| `VREDSUM` adds lanes that are not active | yes | yes | yes |
+| `VSHFLDN` wraps around at lane 7 | yes | yes | yes |
+| `VLANEW` obeys the mask | no | yes | yes |
+| `VELSE` ignores the mask on the stack | yes | yes | yes |
+| `VELSE` removes the mask from the stack | yes | yes | yes |
+| A push on a full stack overwrites an entry | yes | yes | yes |
+| `VPOP` on an empty stack changes the mask | yes | yes | yes |
+| `VMUL` writes lane 0 when it is not active | no | yes | yes |
+| `VMUL` writes all lanes | no | yes | yes |
+| Codes with another `funct3` are executed | yes | no | yes |
+| An illegal code changes lanes or the mask | yes | no | yes |
+| An unused `funct7` is accepted | yes | no | yes |
+| `VSLL` uses six bits of the distance | no | yes | yes |
+| All lanes are active after reset | yes | no | yes |
+| `mstatus.VS` can be written | yes | no | no |
+
+The check of all lanes after an illegal code was added to `simt_rules.S` because the first version of it missed that bug.
 
 ## 4. RISC-V architecture tests
 

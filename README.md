@@ -77,7 +77,7 @@ Core only, placed and routed with AMD Vivado 2023.2 for the Artix-7 `xc7a100tcsg
 | Method | Result |
 | :--- | :--- |
 | RISC-V architecture tests (`riscv-arch-test`, Sail reference) | **145 / 145** |
-| Random programs with SIMT instructions and interrupts compared with Spike and a model of the lanes | 8,064,000 instructions, 0 differences |
+| Random programs with SIMT instructions and interrupts compared with Spike and a model of the lanes | 16,064,000 instructions, 0 differences |
 | Upstream `riscv-tests` for RV32IMAC and machine mode | 76 / 78; the others test triggers and memory protection |
 
 Details: [tests.md](tests.md).

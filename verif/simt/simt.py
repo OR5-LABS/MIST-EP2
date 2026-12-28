@@ -50,7 +50,7 @@ def gen(seed, count):
     val = lambda: g.choice([0, 1, M, 1 << 31, (1 << 31) - 1, g.randrange(64), g.getrandbits(8), g.getrandbits(32), g.getrandbits(32), g.getrandbits(32)])
     for r in range(32):                                       # every lane register gets a value
         for lane in range(7, -1, -1): m.li(30, val()); m.li(31, lane); m.simt(2, r, 30, 31)
-    m.li(30, 0xFF); m.simt(0, 0, 30, 0)
+    m.li(30, 0xFF); m.simt(0, 0, 30, 0); d0 = 30
     for _ in range(count):
         k = g.randrange(20); a, b, d = g.randrange(32), g.randrange(32), g.randrange(32)
         if g.random() < .15 and m.trace: a = d0               # use the register written just before

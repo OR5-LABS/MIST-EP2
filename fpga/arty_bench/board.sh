@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# ./board.sh <core.bit> <log file> [coremark|dhrystone|ntt]
+# ./board.sh <core.bit> <log file> [coremark|dhrystone]
 # Programs the Arty A7-100T and records its UART report. Succeeds only if the board
 # itself printed "Correct operation validated".
 set -uo pipefail
 D=$(cd "$(dirname "$0")" && pwd); BIT=$(realpath "$1"); LOG=$2; B=${3:-coremark}
-case $B in coremark) KEY='CoreMark/MHz *:';; dhrystone) KEY='DMIPS/MHz *:';; ntt) KEY='NTT done';; *) echo "unknown benchmark"; exit 1;; esac
+case $B in coremark) KEY='CoreMark/MHz *:';; dhrystone) KEY='DMIPS/MHz *:';; *) echo "unknown benchmark"; exit 1;; esac
 VIVADO=${VIVADO:-vivado}; UART=${UART:-$(bash "$D/scripts/find_uart.sh")} || exit 1
 [ -r "$UART" ] || { echo "no permission for $UART"; exit 1; }
 stty -F "$UART" 115200 raw -echo -hupcl || exit 1

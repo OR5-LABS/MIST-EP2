@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
-# sw/build.sh coremark|dhrystone|ntt [-n iterations] [-f CLK_MHZ] [-a march] [-o out.mem]
+# sw/build.sh coremark|dhrystone [-n iterations] [-f CLK_MHZ] [-a march] [-o out.mem]
 # Published figures use xPack riscv-none-elf-gcc 14.2.0. CoreMark sources are the
 # unmodified EEMBC files (md5 checked here); only port/ is ours.
-# ntt: HERV = path of the HERV repository (its 32-bit NTT); the SoC needs 128 KB of data memory.
 set -euo pipefail
 A=$(cd "$(dirname "$0")/.." && pwd); B=$1; shift
 MHZ=100; ARCH=rv32im_zicsr; IT=""; OUT=$A/build/$B.mem
@@ -24,10 +23,6 @@ dhrystone)
   D=$A/sw/dhrystone; F="-O3 -fno-inline $T"
   $GCC -march=$ARCH -mabi=ilp32 $F -nostartfiles -fno-pic -I$D -DNUMBER_OF_RUNS=${IT:-500000} \
     -DCOMPILER_FLAGS="\"-march=$ARCH $F\"" -T $D/link.ld $D/start.S $D/dhry_1.c $D/dhry_2.c $D/dhry_port_arty.c -o $O/a.elf;;
-ntt)
-  D=$A/sw; H=${HERV:?set HERV to the HERV repository}; ARCH=${ARCH}_zve32x
-  $GCC -march=$ARCH -mabi=ilp32 -O2 -fno-tree-vectorize -ffreestanding -nostartfiles -nostdlib -DHERV_HAS_RVV=1 -DCLK_MHZ=$MHZ \
-    -I$H/include -T $D/ntt/link.ld $D/dhrystone/start.S $D/ntt/ntt_bench.c $H/src/kernel_rv64/ntt32_rvv.s $H/src/kernel_rv64/eltwise32_rvv.s -lc -lgcc -o $O/a.elf;;
 *) echo "unknown benchmark $B"; exit 1;;
 esac
 ${GCC%gcc}objcopy -O binary -j .text -j .data $O/a.elf $O/a.bin

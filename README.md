@@ -13,7 +13,7 @@
 
 </div>
 
-An **RV32IMAC** SIMT (Single Instruction, Multiple Threads) core for data-parallel kernels, image processing and numerical physics.
+An **RV32IMAC** core with eight SIMT lanes (Single Instruction, Multiple Threads) for data-parallel kernels.
 
 ![diagram](diagram.svg)
 
@@ -23,47 +23,64 @@ An **RV32IMAC** SIMT (Single Instruction, Multiple Threads) core for data-parall
 
 | | |
 | :--- | :--- |
-| **ISA** | `RV32IMAC` + 8-Lane SIMT Extensions (opcode `0x0B`) |
-| **Microarchitecture** | Multi-cycle control FSM + 8-lane parallel SIMT execution engine |
-| **Lanes** | 8 identical 32-bit integer ALU lanes with active mask predication |
-| **Divergence Control** | Hardware divergence stack (depth 4): `VLT`, `VPUSH`, `VELSE`, `VPOP` |
-| **Inter-Lane Interconnect** | Warp shuffle down (`VSHFLDN`), scalar broadcast (`VBCAST`), parallel reduction (`VREDSUM`) |
+| **ISA** | `RV32IMAC_Zicsr_Zifencei_Zicntr` and SIMT instructions in the custom-0 opcode (`0x0B`) |
+| **Microarchitecture** | Multi-cycle scalar core with an 8-lane SIMT unit, one instruction at a time |
+| **Lanes** | 8 lanes of 32 bits with an active mask; lane 0 is the scalar register file |
+| **Divergence** | Stack of 4 masks: `VLT`, `VPUSH`, `VELSE`, `VPOP` |
+| **Between Lanes** | Shift (`VSHFLDN`), broadcast (`VBCAST`), sum (`VREDSUM`) |
 | **Privilege Modes** | Machine (M) |
-| **Bus Interfaces** | Zero-latency tightly-coupled Harvard memories (64 KB IMEM, 64 KB DRAM, CLINT, tohost) |
-| **Debug** | RISC-V External Debug via JTAG (debug spec 0.13.2, DTM + DM) |
+| **Interrupts** | Machine timer, software and external |
+| **Bus Interfaces** | Separate instruction and data ports for synchronous memories, with a wait input |
+| **Debug** | Debug port: halt, resume, single step, register and CSR access |
 | **Target FPGA** | Digilent Arty A7-100T |
 
 ---
 
 ## Features
 
-- **Scalar control:** lane 0 executes control flow, branches, jumps and memory accesses for all lanes
-- **Divergence:** `VPUSH` enters a branch path, `VELSE` switches to the other one, `VPOP` rejoins them
-- **Misaligned loads and stores** complete in hardware as two memory accesses, without a trap
+- **Scalar control:** the scalar core executes branches, loads and stores; lane values move through `VLANEW` and `VLANERD`
+- **Divergence:** `VLT` or `VPUSH` enters a branch path, `VELSE` switches to the other one, `VPOP` rejoins them
+- **Traps:** instructions that do not exist and misaligned atomics trap; other misaligned loads and stores complete in hardware
 - **Plain SystemVerilog** without proprietary IP
 
 ---
 
-## Resource Utilization
+## Performance
 
-Synthesized and implemented using **AMD Vivado** for the `xc7a100tcsg324-1`.
+Measured on a Digilent Arty A7-100T, code and data in on-chip block RAM, GCC 14.2.0. CoreMark uses the unmodified EEMBC sources and runs for more than 10 seconds; Dhrystone is built without inlining. Both are scalar programs and do not use the lanes.
 
-| Configuration | LUTs | BRAM | DSP |
-| :--- | :---: | :---: | :---: |
-| **MIST-EP2 Core** (OOC) | 10,191 | 0 | 36 |
+| Benchmark | 100 MHz |
+| :--- | :---: |
+| CoreMark, `rv32im` | **184.2 CoreMark**, 1.842 CoreMark/MHz |
+| Dhrystone 2.1 | **75.1 DMIPS**, 0.751 DMIPS/MHz |
+
+Board logs and the steps to reproduce the scores: [fpga/arty_bench/](fpga/arty_bench/).
 
 ---
 
-## Benchmark Metrics
+## FPGA Implementation
 
-Measured on FPGA **Arty A7-100T**.
+Core only, placed and routed with AMD Vivado 2023.2 for the Artix-7 `xc7a100tcsg324-1` (slowest speed grade).
 
-| Benchmark | Result |
+| | |
+| :--- | :---: |
+| Clock (timing met) | 100 MHz |
+| LUTs | 4,730 |
+| Registers | 1,451 |
+| DSP blocks | 28 |
+| Block RAM | 14 of 18 Kbit, for the lane registers |
+
+---
+
+## Verification
+
+| Method | Result |
 | :--- | :--- |
-| **CoreMark 1.0** (10 iter) | **1.39 CoreMark/MHz** @ 25 MHz |
-| **Dhrystone 2.1** (1,000 runs) | **0.489 DMIPS/MHz** @ 12.5 MHz |
+| RISC-V architecture tests (`riscv-arch-test`, Sail reference) | **145 / 145** |
+| Random programs with SIMT instructions and interrupts compared with Spike and a model of the lanes | 8,064,000 instructions, 0 differences |
+| Upstream `riscv-tests` for RV32IMAC and machine mode | 76 / 78; the others test triggers and memory protection |
 
-Detailed results: **[tests.md](tests.md)**
+Details: [tests.md](tests.md).
 
 ---
 
@@ -72,10 +89,8 @@ Detailed results: **[tests.md](tests.md)**
 | Tool | Version | Purpose |
 | :--- | :--- | :--- |
 | **Verilator** | 5.018 or later | Cycle-accurate RTL simulation |
-| **Icarus Verilog** | 12.0 or later | Core simulation (`iverilog` / `vvp`) |
-| **Python** | 3.10 or later | Test-program builders and co-simulation |
-| **RISC-V GCC** | 13.0 or later (`riscv-none-elf-*` or `riscv64-unknown-elf-*`) | Compiling firmware and test programs |
-| **Vivado** | 2023.2 *(optional)* | FPGA builds |
+| **Python** | 3.10 or later | Test-program builders |
+| **RISC-V GCC** | 13.0 or later (`riscv-none-elf-*` or `riscv64-unknown-elf-*`) | Compiling test programs |
 
 Set `RISCV_TC=/path/to/toolchain/bin` to point at a non-`PATH` toolchain.
 
@@ -84,48 +99,50 @@ Set `RISCV_TC=/path/to/toolchain/bin` to point at a non-`PATH` toolchain.
 ## Build & Test
 
 ```bash
-./build.sh sim        # GPU smoke & 8-lane SIMT tests
-./build.sh clean      # remove build and simulation artifacts
-./run_debug.sh        # RISC-V Debug Module test
-./run_rvfi.sh         # RVFI formal retirement test
-./run_tests.sh        # full regression battery checked against tests/expected.txt
+./build.sh          # directed programs: scalar core, SIMT instructions, rules and traps
+./run_simt.sh       # random SIMT programs against a model of the lanes
+./run_debug.sh      # debug port
+./run_negative.sh   # negative controls: damaged values must be found
+./run_tests.sh      # all of these, checked against tests/expected.txt
 ```
-
-`make` runs the smoke test; `make help` lists the shortcuts for the other scripts.
 
 ---
 
-## SIMT Instruction Set
+## SIMT Instructions
 
-All SIMT instructions use the RISC-V custom-0 major opcode (`0x0B`).
+R-type, opcode custom-0 (`0x0B`), `funct3` = 0. `reg[r]` is register `r` of a lane. For lane 0 that is `x[r]`; the other lanes
+have 32 registers of their own, and their register 0 is an ordinary register. Only active lanes are written.
 
-| funct3 | funct7 | Mnemonic | Operation | Description |
-| :---: | :---: | :--- | :--- | :--- |
-| `0x0` | `0x00` | `VSETMASK rs1` | `active_mask = rs1[7:0]` | Write active execution mask directly |
-| `0x0` | `0x01` | `VBCAST rs1` | `lane[i].reg = rs1` | Broadcast scalar value from rs1 to all active lanes |
-| `0x0` | `0x02` | `VLANEW rd, rs1, lane_id` | `lane[lane_id].reg = rs1` | Write scalar to specific lane register |
-| `0x0` | `0x03` | `VLANERD rd, rs1, lane_id` | `rd = lane[lane_id].reg` | Read specific lane register into scalar rd |
-| `0x0` | `0x04` | `VSHFLDN rd, rs1, delta` | `lane[i] = lane[i+delta]` | Intra-warp shuffle down by delta lanes |
-| `0x0` | `0x05` | `VREDSUM rd, rs1` | `rd = sum(lane[0..7])` | Logarithmic adder-tree reduction to Lane 0 |
-| `0x1` | `0x00` | `VADD vd, vs1, vs2` | `vd[i] = vs1[i] + vs2[i]` | 8-lane parallel integer addition |
-| `0x1` | `0x01` | `VSUB vd, vs1, vs2` | `vd[i] = vs1[i] - vs2[i]` | 8-lane parallel integer subtraction |
-| `0x1` | `0x02` | `VMUL vd, vs1, vs2` | `vd[i] = vs1[i] * vs2[i]` | 8-lane parallel integer multiplication (low) |
-| `0x2` | `0x00` | `VAND / VOR / VXOR` | `vd[i] = vs1[i] op vs2[i]` | 8-lane parallel bitwise logic |
-| `0x2` | `0x01` | `VSLL / VSRL / VSRA` | `vd[i] = vs1[i] shift vs2` | 8-lane parallel shifts |
-| `0x3` | `0x00` | `VLT vd, vs1, vs2` | `new_mask[i] = vs1[i] < vs2` | Compute branch condition predicate mask |
-| `0x3` | `0x01` | `VPUSH` | `push(active_mask)` | Push current mask and apply branch predicate |
-| `0x3` | `0x02` | `VELSE` | `mask = top & ~active` | Invert active lanes under branch predicate |
-| `0x3` | `0x03` | `VPOP` | `active_mask = pop()` | Pop mask stack on path reconvergence |
+| funct7 | Instruction | Operation |
+| :---: | :--- | :--- |
+| `0x00` | `VSETMASK rs1` | active mask = `x[rs1][7:0]` |
+| `0x01` | `VBCAST rd, rs1` | `reg[rd] = x[rs1]` |
+| `0x02` | `VLANEW rd, rs1, rs2` | lane `x[rs2][2:0]`: `reg[rd] = x[rs1]`, also if that lane is not active |
+| `0x10` – `0x14` | `VADD`, `VSUB`, `VAND`, `VOR`, `VXOR rd, rs1, rs2` | `reg[rd] = reg[rs1] op reg[rs2]` |
+| `0x15` | `VSLL rd, rs1, rs2` | `reg[rd] = reg[rs1] << reg[rs2][4:0]` |
+| `0x16` | `VMUL rd, rs1, rs2` | `reg[rd] = reg[rs1] * reg[rs2]`, low 32 bits |
+| `0x20` | `VREDSUM rd, rs1` | `x[rd]` = sum of `reg[rs1]` of the active lanes |
+| `0x21` | `VLANERD rd, rs1, rs2` | `x[rd] = reg[rs1]` of lane `x[rs2][2:0]` |
+| `0x22` | `VSHFLDN rd, rs1, rs2` | `reg[rd] = reg[rs1]` of the lane `x[rs2][2:0]` higher; of the lane itself if there is none |
+| `0x30` | `VLT rd, rs1, rs2` | push the mask; `x[rd]` and the mask = active lanes with `reg[rs1] < x[rs2]`, signed |
+| `0x31` | `VPUSH rs1` | push the mask; mask = `x[rs1][7:0]` |
+| `0x32` | `VELSE` | mask = top of the stack without the lanes that are active now |
+| `0x33` | `VPOP` | mask = top of the stack, and remove it |
+
+No lane is active after reset. The stack holds four masks: a fifth `VPUSH` or `VLT` changes the mask but saves nothing. `VELSE` and
+`VPOP` on an empty stack do nothing. All other codes are illegal instructions. The compiler does not know these instructions;
+[programs/mist_ep2_simt8.S](programs/mist_ep2_simt8.S) shows them with `.insn`.
 
 ### Memory Map
 
-| Address Range | Size | Access | Description |
-| :--- | :---: | :---: | :--- |
-| `0x0000_0000 – 0x0000_FFFF` | 64 KB | R/W | Unified Harvard Instruction/Data Memory |
-| `0x0200_BFF0` | 4 B | R/W | CLINT `minstret` / instruction counter |
-| `0x0200_BFF8` | 8 B | R/W | CLINT `mtime` timer register |
-| `0x2000_0000` | 4 B | W | `tohost` simulation control mailbox |
-| `0x5C00_0000` | 4 B | W | Simulation UART (character console out) |
+The core has no fixed addresses. The small SoC for the tests, `rtl/mist_ep2_soc.sv`, uses these:
+
+| Address | Description |
+| :--- | :--- |
+| `0x0000_0000` | Program memory, 32 KB |
+| `0x1000_0004` | Capability word, read-only: `0x5355_0001` |
+| `0x2000_0000` | `tohost`: end of a test |
+| `0x8000_0000` | Data memory, 32 KB |
 
 ---
 
@@ -134,13 +151,16 @@ All SIMT instructions use the RISC-V custom-0 major opcode (`0x0B`).
 ```
 MIST-EP2/
 ├── rtl/
-│   ├── mist_ep2_core.sv        multi-cycle RV32IMAC core with 8 SIMT lanes
-│   └── mist_ep2_soc.sv         minimal reference SoC with Harvard memories
-├── shared/                     shared leaf cells (ALU, MulDiv, RegFile, ImmGen)
+│   ├── mist_ep2_core.sv        scalar core and SIMT unit, connected
+│   ├── mist_ep2_simt.sv        SIMT unit: eight lanes, active mask, stack of masks
+│   ├── mist_ep2_soc.sv         small SoC with memories, for the tests
+│   └── files.sh                list of the RTL files, for the scripts
+├── shared/mist_es/rtl/         the MIST-ES scalar core with atomics and an interface for the SIMT unit
+├── fpga/arty_bench/            CoreMark and Dhrystone on the Arty A7-100T, with results
+├── programs/                   directed test programs
 ├── tb/                         testbenches
-├── tests/                      regression test baseline (expected.txt)
-├── programs/                   directed scalar & SIMT test generators
-└── sw/                         firmware, binary-to-hex utilities, linker script
+├── tests/                      expected results of the regression
+└── verif/                      architecture tests, comparison with Spike, model of the lanes
 ```
 
 ---

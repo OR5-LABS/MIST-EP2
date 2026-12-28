@@ -74,13 +74,20 @@ _start:
     SIMT(0x33, x0, x0, x0)
     // 6: codes that do not exist trap, with the instruction in mtval, and change nothing
     SIMT(0x00, x0, a5, x0)
-    li   s2, 5
+    li   a1, 5
+    SIMT(0x01, s2, a1, x0)
+    li   a0, 77
+    TRAPS 6, 2, 0x2015190b, .insn r 0x0B, 1, 0x10, s2, a0, x1
+    TRAPS 6, 2, 0x0005490b, .insn r 0x0B, 4, 0x00, s2, a0, x0       // would be VSETMASK 77
+    TRAPS 6, 2, 0x0205290b, .insn r 0x0B, 2, 0x01, s2, a0, x0       // would be VBCAST 77
     TRAPS 6, 2, 0x0605090b, .insn r 0x0B, 0, 0x03, s2, a0, x0
     TRAPS 6, 2, 0x2e05090b, .insn r 0x0B, 0, 0x17, s2, a0, x0
     TRAPS 6, 2, 0x4605090b, .insn r 0x0B, 0, 0x23, s2, a0, x0
     TRAPS 6, 2, 0x6805090b, .insn r 0x0B, 0, 0x34, s2, a0, x0
     TRAPS 6, 2, 0x2005190b, .insn r 0x0B, 1, 0x10, s2, a0, x0
     CHECK 6, s2, 5
+    SIMT(0x20, a1, s2, x0)                       // all eight lanes
+    CHECK 6, a1, 40
     jal  ra, getmask
     CHECK 6, s3, 0xFF
     // 7: vector instructions and their CSRs do not exist, mstatus.VS reads 0

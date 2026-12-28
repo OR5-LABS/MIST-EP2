@@ -1,30 +1,28 @@
 #!/usr/bin/env python3
-"""mkconfig.py <riscv-arch-test checkout> <out dir> <gcc prefix> <sail_riscv_sim>
+"""mkconfig.py <riscv-arch-test checkout> <out dir> <0|1 SECURE> <gcc prefix> <sail_riscv_sim>
 
-Describes MIST-EP2 to the RISC-V Architectural Certification Tests. It starts from the
+Describes the core of MIST-EP2 (MIST-ES with atomics) to the RISC-V Architectural Certification Tests. It starts from the
 checkout's own Hazard3 description (same memory map and test devices as verif/tb/vtop.cpp)
 and changes what differs, so this file is the list of our architectural choices.
 """
 import json, os, re, sys, yaml
-act, out, gcc, sail = sys.argv[1:5]
+act, out, secure, gcc, sail = sys.argv[1], sys.argv[2], sys.argv[3] == "1", sys.argv[4], sys.argv[5]
 src = f"{act}/config/cores/hazard3/hazard3-rv32imacb-u-pmp"
-name = "mist-ep2"
+name = "mist-ep2" + ("-secure" if secure else "")
 os.makedirs(out, exist_ok=True)
 
 # ---- UDB description ---------------------------------------------------------------
 d = yaml.safe_load(open(f"{src}/hazard3-rv32imacb-u-pmp.yaml"))
 d["name"] = name
-d["description"] = "MIST-EP2: RV32IMAC with a subset of Zve32x (VLEN 128, SEW 32), machine mode only"
-# RV32IMAC_Zicsr_Zifencei_Zicntr
-keep = {"I", "M", "Zmmul", "A", "Zaamo", "Zalrsc", "C", "Zca", "Zicsr", "Zifencei", "Zicntr", "Sm"}
+d["description"] = "MIST-ES core with A, " + ("SECURE=1 (M+U, 8 PMP regions, Smepmp)" if secure else "SECURE=0 (M only)")
+keep = {"I", "M", "Zmmul", "A", "Zaamo", "Zalrsc", "C", "Zca", "Zicsr", "Zifencei", "Zicntr", "Sm"} | ({"U"} if secure else set())
 ext = [e for e in d["implemented_extensions"] if e["name"] in keep]
-# Zve32x is declared for mstatus.VS and the vector CSRs; the vector tests are left out, because only a subset exists
-ext += [{"name": "Zve32x", "version": "= 1.0.0"}, {"name": "Zvl32b", "version": "= 1.0.0"}, {"name": "Zvl64b", "version": "= 1.0.0"}, {"name": "Zvl128b", "version": "= 1.0.0"}]
 d["implemented_extensions"] = ext
 p = d["params"]
+for k in ("NON_STANDARD_EXTENSION_IMPLEMENTED",): p[k] = False
 for k in p:
     if k.startswith("REPORT_"): p[k] = True          # mtval is written for these traps
-hpm = [False] * 32
+hpm = [False] * 32                                   # mhpmcounter3..31 read as zero
 p.update({
     "MTVAL_WIDTH": 32,
     "REPORT_VA_IN_MTVAL_ON_BREAKPOINT": True,
@@ -35,24 +33,21 @@ p.update({
     "MIMPID_IMPLEMENTED": False, "WFI_FINITE": True,
     "HPM_COUNTER_EN": hpm,
     "MCOUNTINHIBIT_IMPLEMENTED": True, "COUNTINHIBIT_EN": [False] * 32,   # reads as zero
-    "NUM_PMP_ENTRIES": 0,
+    "NUM_PMP_ENTRIES": 16 if secure else 0, "NUM_USABLE_PMP_ENTRIES": 8 if secure else 0,
 })
-p.pop("HPM_EVENTS", None)
-p.update({"VLEN": 128, "ELEN": 32, "SEW_MIN": 8, "MSTATUS_VS_LEGAL_VALUES": [0, 1, 2, 3], "HW_MSTATUS_VS_DIRTY_UPDATE": "precise", "RVV_VL_WHEN_AVL_LT_DOUBLE_VLMAX": "VLMAX", "SUPPORT_FRACTIONAL_LMUL_BEYOND_REQUIRED": "no_unrequired_supported",
-          "VILL_SET_ON_RESERVED_VTYPE": True, "RESERVED_VSET_X0X0_VILL_SET": "always", "RESERVED_VSET_X0X0_VLMAX_CHANGE": "always", "VECTOR_LS_INDEX_MAX_EEW": "XLEN", "VECTOR_FF_UPDATE_PAST_TRIM": "update_none", "VECTOR_FF_SEG_EXCEPTION_PARTIAL_LOAD": "no_subsegment_loaded",
-          "VECTOR_LS_MISALIGNED_LEGAL": False, "VECTOR_LOAD_PAST_TRAP": False, "VECTOR_LOAD_SEG_FF_OVERWRITE_ELEMENTS_AFTER_FAULT": "no_overwrite", "VECTOR_LS_SEG_PARTIAL_ACCESS": False, "LEGAL_VSTART": "1_stride", "VECTOR_LS_WHOLEREG_MISALIGNED_LEGAL": False, "VECTOR_FF_NO_EXCEPTION_TRIM": False, "FOLLOW_VTYPE_RESET_RECOMMENDATION": True, "IMPRECISE_VECTOR_TRAP_SETTABLE": False,
-          "VFREDUSUM_NODE_ROUNDING_BEHAVIOR": "SEW_precision", "VFREDUSUM_FINAL_NODE_ELEMENT_BEHAVIOR": "additive_identity", "VFREDUSUM_INACTIVE_NODE_ELEMENT_BEHAVIOR": "additive_identity", "VFREDUSUM_NAN": "no_change", "VSSTATUS_VS_EXISTS": False})
-p["MCOUNTENABLE_EN"] = [False] * 32
-p["MTVEC_MODES"] = [0]                               # direct trap vectors only: mtvec.MODE reads 0
-for k in ("IMP_ID_VALUE", "MTVEC_BASE_ALIGNMENT_VECTORED", "MUTABLE_MISA_B", "MUTABLE_MISA_U", "U_MODE_ENDIANNESS",
-          "UXLEN", "TRAP_ON_ECALL_FROM_U", "NUM_USABLE_PMP_ENTRIES", "PMP_GRANULARITY", "PMP_NA4_SUPPORTED",
-          "PMP_NAPOT_SUPPORTED", "PMP_TOR_SUPPORTED"):
-    p.pop(k, None)
+for k in ("IMP_ID_VALUE", "HPM_EVENTS", "MUTABLE_MISA_B"): p.pop(k, None)
+p["MCOUNTENABLE_EN"] = [False] * 32                  # mcounteren reads as zero
+if not secure:
+    for k in ("MUTABLE_MISA_U", "U_MODE_ENDIANNESS", "UXLEN", "TRAP_ON_ECALL_FROM_U",
+              "NUM_USABLE_PMP_ENTRIES", "PMP_GRANULARITY", "PMP_NA4_SUPPORTED", "PMP_NAPOT_SUPPORTED", "PMP_TOR_SUPPORTED"):
+        p.pop(k, None)
+p["MTVEC_MODES"] = [0]; p.pop("MTVEC_BASE_ALIGNMENT_VECTORED", None)   # direct trap vectors only
 with open(f"{out}/{name}.yaml", "w") as f: yaml.safe_dump(d, f, sort_keys=False)
 
 # ---- Sail reference model ----------------------------------------------------------
 j = json.loads(re.sub(r"^\s*//.*$", "", open(f"{src}/sail.json").read(), flags=re.M))
 b = j["base"]
+b["misa"]["has_non_standard_extensions"] = False
 b["mcountinhibit"]["writable_bits"]["value"] = "0x0000_0000"
 b["writable_hpm_counters"]["value"] = "0x0000_0000"
 b["mcounteren_writable_bits"]["value"] = "0x0"
@@ -61,17 +56,18 @@ for k in ("illegal_instruction", "software_breakpoint", "load_access_fault", "sa
     b["xtval_nonzero"][k] = True
 b["mtvec"]["vectored"]["supported"] = False
 m = j["memory"]
-m["pmp"].update({"count": 0, "usable_count": 0})
+m["pmp"].update({"count": 16 if secure else 0, "usable_count": 8 if secure else 0})
 m["misaligned"]["exceptions"]["load_store"] = {"None": None}
 m["regions"][1]["attributes"]["misaligned_exceptions"]["load_store"] = {"None": None}
-j["platform"].update({"archid": 0x41535452, "impid": 0, "wfi_is_nop": True})
+# WFI completes at once when legal. With mstatus.TW=1 it traps in U-mode at once: a zero time
+# limit, which the privileged spec allows. "wfi_is_nop" would model a core that never times out.
+j["platform"].update({"archid": 0x41535452, "impid": 0, "wfi_is_nop": not secure})
 j["platform"]["reservation"].update({"reservation_set_size_exp": 2, "require_exact_reservation_addr": True,
                                      "invalidate_on_same_hart_store": True, "invalidate_on_xret": False})
 e = j["extensions"]
-for k in ("B", "U", "Zcb", "Zba", "Zbb", "Zbs", "Zbc", "Zbkb", "Zbkc", "Zbkx", "Zicond", "Zihintntl", "Zihintpause"):
-    e[k]["supported"] = False
-b["mstatus"]["vs_legal_states"] = "ExtContext_FourState"
-e["V"].update({"support_level": "Integer", "vlen_exp": 7, "elen_exp": 5})
+for k in ("B", "Zcb", "Zba", "Zbb", "Zbs", "Zbc", "Zbkb", "Zbkc", "Zbkx", "Zicond", "Zihintntl", "Zihintpause"):
+    if k in e: e[k]["supported"] = False
+e["U"]["supported"] = secure
 json.dump(j, open(f"{out}/sail.json", "w"), indent=1)
 
 # ---- macros, linker script, framework file ---------------------------------------

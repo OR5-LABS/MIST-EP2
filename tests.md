@@ -124,8 +124,7 @@ instructions. The bench compares every write of a scalar register; at the end th
 | :--- | ---: |
 | Programs, seeds 1 – 1200, 5,000 steps each | 1,200 |
 | Register writes compared | 4,618,735 |
-| Differences, this RTL | 0 |
-| Differences, earlier RTL `7b05c53` | 0 |
+| Differences | 0 |
 
 ## 7. Upstream riscv-tests
 
@@ -234,15 +233,7 @@ and 4 DSP blocks.
 | Main round | 5.036 | 14.2.0 | `0014505` | 4 / 4 |
 | Versions of the GitHub workflow (Ubuntu 24.04) | 5.020 | 13.2 | `988305c` | 4 / 4 |
 
-## 13. Errors found and fixed
-
-| Error | Found by | Fixed in |
-| :--- | :--- | :---: |
-| `VBCAST` wrote lane 0 while it was inactive | Directed SIMT program | `1f795c8` |
-| The active mask kept its value over a reset | Reset check of the test bench | `1f795c8` |
-| `rvfi_mem_rmask` named the wrong bytes for loads with a byte offset | RVFI check | `1f795c8` |
-
-## 14. Reproducing the results
+## 13. Reproducing the results
 
 ```bash
 ./run_tests.sh                                                # regression

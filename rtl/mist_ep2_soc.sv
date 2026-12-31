@@ -11,10 +11,8 @@ module mist_ep2_soc
   parameter int unsigned DRAM_WORDS = 8192,
   parameter logic [XLEN-1:0] DRAM_BASE   = 32'h8000_0000,
   parameter logic [XLEN-1:0] TOHOST_ADDR = 32'h2000_0000,
-  // Core reset vector. The default 0 keeps the smoke / SIMT / RVFI images
-  // (linked at 0) byte-for-byte unaffected; tb_mist_ep2_isa.sv overrides it to
-  // DRAM_BASE so the official riscv-tests images, which link code and data
-  // contiguously into one writable region, run out of DRAM.
+  // Core reset address. The test programs of this repository are linked at 0;
+  // a program linked at DRAM_BASE needs RESET_PC = DRAM_BASE.
   parameter logic [XLEN-1:0] RESET_PC    = 32'h0000_0000
 )(
   input  logic              clk,

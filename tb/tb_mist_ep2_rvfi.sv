@@ -1,12 +1,11 @@
 // ============================================================================
 // tb_mist_ep2_rvfi.sv — self-checking RVFI testbench for the multi-cycle
-// MIST-EP2 core.  Build with -DRISCV_FORMAL, e.g.:
-//   iverilog -g2012 -DRISCV_FORMAL ... tb/tb_mist_ep2_rvfi.sv
-//   vvp sim/tb_mist_ep2_rvfi +IMEM=programs/build/smoke.hex
+// MIST-EP2 core.  Build and run with ./build.sh rvfi:
+//   sim/rvfi_obj/Vtb_mist_ep2_rvfi +IMEM=programs/build/smoke.hex
 //
 // MIST-EP2 retires at most ONE instruction per cycle (multi-cycle FSM), so a
 // single RVFI channel is exact.  This TB reaches into dut.u_core.rvfi_* and
-// asserts the core riscv-formal invariants on a REAL program run:
+// checks these rules on a program run in simulation:
 //   (a) rvfi_order increments by exactly 1 on each rvfi_valid.
 //   (b) rvfi_rd_addr==0  =>  rvfi_rd_wdata==0.
 //   (c) pc continuity: pc_wdata[n] == pc_rdata[n+1] (holds across traps because

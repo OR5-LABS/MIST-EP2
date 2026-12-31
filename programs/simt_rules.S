@@ -72,7 +72,7 @@ _start:
     SIMT(0x33, x0, x0, x0)
     SIMT(0x33, x0, x0, x0)
     SIMT(0x33, x0, x0, x0)
-    // 6: codes that do not exist trap, with the instruction in mtval, and change nothing
+    // 6: undefined codes trap, with the instruction in mtval, and change nothing
     SIMT(0x00, x0, a5, x0)
     li   a1, 5
     SIMT(0x01, s2, a1, x0)
@@ -90,7 +90,7 @@ _start:
     CHECK 6, a1, 40
     jal  ra, getmask
     CHECK 6, s3, 0xFF
-    // 7: vector instructions and their CSRs do not exist, mstatus.VS reads 0
+    // 7: RVV instructions and vector CSRs trap, mstatus.VS reads 0
     TRAPS 7, 2, 0x02208357, .word 0x02208357     // vadd.vv v6, v2, v1
     TRAPS 7, 2, 0xc2002573, csrr a0, 0xC20       // vl
     li   t0, 0x600
@@ -98,7 +98,7 @@ _start:
     csrr t1, mstatus
     and  t1, t1, t0
     CHECK 7, t1, 0
-    // 8: other instructions that do not exist, and misaligned atomics, trap; misaligned loads and stores work
+    // 8: other undefined instructions, and misaligned atomics, trap; misaligned loads and stores work
     TRAPS 8, 2, 0x0000707f, .word 0x0000707f
     li   a1, 0x80000002
     TRAPS 8, 2, 0x5c002573, csrr a0, 0x5C0

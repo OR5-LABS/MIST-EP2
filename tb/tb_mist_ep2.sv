@@ -1,8 +1,8 @@
 // ============================================================================
 // tb_mist_ep2.sv — Self-checking testbench for mist_ep2_soc.
 //
-//   vvp sim/tb_mist_ep2 +IMEM=programs/build/smoke.hex
-//   vvp sim/tb_mist_ep2 +IMEM=... +TRACE=1   (emit retire trace for co-sim)
+//   sim/obj/Vtb_mist_ep2 +IMEM=programs/build/smoke.hex
+//   sim/obj/Vtb_mist_ep2 +IMEM=... +TRACE=1   (emit retire trace for co-sim)
 //
 // Exit protocol: a store to tohost (0x2000_0000) ends the run.
 //   tohost == 1  -> PASS

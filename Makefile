@@ -16,7 +16,7 @@ clean:
 
 help:
 	@echo "MIST-EP2 Build & Test Targets:"
-	@echo "  make              compile RTL & run GPU smoke & SIMT tests via Verilator"
-	@echo "  make sim          run GPU control smoke & 8-lane SIMT tests"
+	@echo "  make              compile RTL & run the scalar and SIMT programs via Verilator"
+	@echo "  make sim          the same"
 	@echo "  make test         run full regression check (expected.txt)"
 	@echo "  make clean        clean simulation artifacts"

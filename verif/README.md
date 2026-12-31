@@ -1,8 +1,7 @@
 # Verification of MIST-EP2 against reference models
 
 Two set-ups: the RISC-V Architectural Certification Tests, whose expected values come from the Sail reference model, and
-random programs that run on the core and on Spike at the same time. The tests are directed tests, not a full verification.
-Results are in `results/`, with the commit they belong to.
+random programs that run on the core and on Spike at the same time.
 
 | Path | Purpose |
 |---|---|
@@ -12,7 +11,7 @@ Results are in `results/`, with the commit they belong to.
 | `simt/` | Random SIMT programs and a model of the lanes in Python; `run_simt.sh` uses them |
 | `spike/` | Random programs with interrupts on the core and on Spike, compared after every instruction, with and without wait states |
 
-The suite itself is not copied here. Needed: riscv-arch-test `ff048d2af0f435591255c37d2cd07a2f4b2b7c26` with its Python
+Needed: riscv-arch-test `ff048d2af0f435591255c37d2cd07a2f4b2b7c26` with its Python
 packages in an active virtual environment, the Sail RISC-V model 0.17.1, GCC 15 and Verilator. `$W` is a work directory on
 a file system that can execute files, `$ACT` the riscv-arch-test checkout.
 
@@ -23,7 +22,7 @@ python3 verif/act/mkconfig.py $ACT $W/cfg 0 <gcc prefix> <sail_riscv_sim>
 verif/act/run.sh $W/vt/obj/vtop $W/actwork/mist-ep2/elfs $W/results
 ```
 
-Spike does not know the SIMT instructions: `spike/simt.h` is a second model of them, which works on the registers of Spike. After every
+`spike/simt.h` is a second model of the SIMT instructions, which works on the registers of Spike. After every
 instruction the bench compares all registers of all lanes, the mask and the stack.
 
 Comparison with Spike (`7d673bdd2582a39e39d128167c80d0e068124f5d`, built as static libraries):

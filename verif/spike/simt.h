@@ -1,4 +1,4 @@
-// The SIMT instructions of MIST-EP2, which Spike does not have: lane 0 is Spike's integer register file.
+// The SIMT instructions of MIST-EP2, for the comparison with Spike: lane 0 is Spike's integer register file.
 #pragma once
 struct Simt {
   u32 v[8][32]; u32 mask, st[4]; int sp;

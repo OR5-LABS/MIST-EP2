@@ -1,18 +1,18 @@
-# mist_ep2_smoke.S — self-check for the MIST-EP2 SIMT / GPGPU core.
+# mist_ep2_smoke.S — self-check for MIST-EP2.
 #
-# Exercises the DISTINCT mist_ep2_core: its own multi-cycle RV32IM pipeline PLUS
-# the in-pipeline 4-lane SIMT custom-0 instructions. Each check jumps to `fail`
+# Exercises the scalar core and the SIMT custom-0 instructions, using the lanes 0 to 3
+# of the eight (mist_ep2_simt8.S uses all). Each check jumps to `fail`
 # (stores 2 to tohost) on mismatch; PASS (tohost=1) only if all checks hold.
 #
 # custom-0 opcode = 0x0B. R-type encoding via `.insn r 0x0B, f3, f7, rd, rs1, rs2`.
-#   VSETMASK f7=0x00 : lanemask <- rs1[3:0]
+#   VSETMASK f7=0x00 : lanemask <- rs1[7:0]
 #   VBCAST   f7=0x01 : vregs[active L][rd] <- rs1   (lane0 slot -> x[rd])
-#   VLANEW   f7=0x02 : vregs[rs2[1:0]][rd] <- rs1   (one lane; lane0 -> x[rd])
+#   VLANEW   f7=0x02 : vregs[rs2[2:0]][rd] <- rs1   (one lane; lane0 -> x[rd])
 #   VADD     f7=0x10 : per-lane vregs[L][rd] <- vregs[L][rs1] + vregs[L][rs2]
 #   VSUB     f7=0x11 : per-lane subtract
 #   VMUL     f7=0x16 : per-lane low32 multiply
 #   VREDSUM  f7=0x20 : x[rd] <- sum over ACTIVE lanes of vregs[L][rs1]
-#   VLANERD  f7=0x21 : x[rd] <- vregs[rs2[1:0]][rs1]
+#   VLANERD  f7=0x21 : x[rd] <- vregs[rs2[2:0]][rs1]
 #
 # Hand-computed SIMT plan (4 lanes 0..3):
 #   vreg1 = {10,20,30,40}   vreg2 = {1,2,3,4}
@@ -29,7 +29,7 @@ _start:
     li   t0, 0x10000000        # capability MMIO base
 
     # ------------------------------------------------------------------
-    # (0) scalar arithmetic sanity (mist_ep2_core's own RV32IM datapath)
+    # (0) scalar arithmetic sanity (RV32IM)
     # ------------------------------------------------------------------
     li   a1, 6
     li   a2, 7
@@ -99,9 +99,7 @@ br_ok:
     # ------------------------------------------------------------------
     # (2b) byte/half/word loads at NON-ZERO byte offsets, including two that
     #      straddle a word boundary (the core's 2-beat misaligned path).
-    #      Besides checking the loaded data these are what drives RVFI check
-    #      (f) in tb_mist_ep2_rvfi: a word-granular mem_rmask gets exactly these
-    #      offsets wrong.  t1 still holds 0x8000_0000.
+    #      t1 still holds 0x8000_0000.
     # ------------------------------------------------------------------
     li   t2, 0x44332211
     sw   t2, 16(t1)                 # bytes 16..19 = 11 22 33 44
@@ -285,14 +283,14 @@ br_ok:
     bne  x9, a5, fail                       # scalar mirror check
 
     # ==================================================================
-    # (14) SIMT BRANCH DIVERGENCE + RECONVERGENCE  (NEW capability)
+    # (14) SIMT BRANCH DIVERGENCE + RECONVERGENCE
     #
     #   custom-0 additions:
     #     VLT   f7=0x30 : new lanemask = cur & (vreg[L][rs1] <s rv2);
     #                     pushes parent mask; x[rd] <- THEN mask (for inspect)
     #     VELSE f7=0x32 : lanemask <- parent & ~cur  (complement within parent)
     #     VPOP  f7=0x33 : reconverge, lanemask <- parent (pop)
-    #     VPUSH f7=0x31 : push cur mask, lanemask <- rs1[3:0]
+    #     VPUSH f7=0x31 : push cur mask, lanemask <- rs1[7:0]
     #
     #   Divergent kernel: vreg1 = {10,20,30,40}, threshold = 25.
     #     value<25  -> PATH A: result = value + 100

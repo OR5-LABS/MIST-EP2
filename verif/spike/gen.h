@@ -23,7 +23,7 @@ struct Gen {
   static u32 Cs(u32 c, u32 f, u32 r1, u32 d) { return c << 20 | r1 << 15 | f << 12 | d << 7 | 0x73; }
   void li(u32 r, u32 v) { w(((v + 0x800) & ~0xfffu) | r << 7 | 0x37); w(I((s32)(v << 20) >> 20, r, 0, r, 0x13)); }
   void c16(u32 v) { h(v); h(1); }                       // a compressed instruction that may trap: the handler skips 4 bytes
-  // the SIMT instructions of MIST-EP2; one in 24 is a code that does not exist
+  // the SIMT instructions of MIST-EP2; one in 24 is an undefined code
   void simt1() { static const u32 K[] = {0, 1, 2, 2, 16, 17, 18, 19, 20, 21, 22, 22, 32, 32, 33, 33, 34, 34, 48, 48, 49, 50, 51, 51};
     if (R(8) == 0) { li(5, R(3) ? 0xff : R(256)); w(5 << 15 | 0x0b); }                       // most lanes on again
     u32 f = R(24) ? K[R(24)] : R(128), f3 = R(40) ? 0 : R(8), b = rs(); if ((f == 2 || f == 33 || f == 34) && R(3)) { li(6, R(8)); b = 6; }

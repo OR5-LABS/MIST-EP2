@@ -1,11 +1,9 @@
-# mist_ep2_simt8.S — directed test for the WIDENED 8-lane MIST-EP2 SIMT datapath.
-#
-# Exercises the NEW deepening on top of the DISTINCT mist_ep2_core:
-#   * 8 physical SIMT lanes (was 4): 8-bit lanemask + vregs[1:7][*].
-#   * divergent 8-lane predication (VLT threshold split).
-#   * warp-wide REDUCTION TREE across all 8 active lanes (VREDSUM).
-#   * NEW warp SHUFFLE-DOWN primitive (VSHFLDN f7=0x22): per-lane
-#     vregs[L][rd] <- vregs[L+delta][rs1], clamped at lane 7.
+# mist_ep2_simt8.S — directed test of the SIMT instructions of MIST-EP2 on all 8 lanes:
+#   * 8-bit lane mask, registers of the lanes 1 to 7.
+#   * divergence by a threshold (VLT).
+#   * sum of all active lanes (VREDSUM).
+#   * shift to lower lanes (VSHFLDN f7=0x22): vregs[L][rd] <- vregs[L+delta][rs1];
+#     a lane without a source keeps its own value.
 #
 # custom-0 opcode = 0x0B. Encoding: .insn r 0x0B, f3, f7, rd, rs1, rs2.
 #   VSETMASK f7=0x00 : lanemask <- rs1[7:0]
@@ -64,7 +62,7 @@ _start:
     .insn r 0x0B, 0, 0x02, x1, a0, a6      # lane7 = 8
 
     # ------------------------------------------------------------------
-    # (A) warp reduction over ALL 8 lanes -> 36
+    # (A) reduction over ALL 8 lanes -> 36
     # ------------------------------------------------------------------
     .insn r 0x0B, 0, 0x20, a0, x1, x0      # a0 = redsum(vreg1) over mask 0xFF
     li   a5, 36
@@ -103,7 +101,7 @@ _start:
     bne  a0, a5, fail
 
     # ------------------------------------------------------------------
-    # (D) NEW warp SHUFFLE-DOWN: vreg3[L] = vreg1[L+1] (clamp @ lane7).
+    # (D) SHUFFLE-DOWN: vreg3[L] = vreg1[L+1] (clamp @ lane7).
     #     vreg3 = {2,3,4,5,6,7,8,8}. reduce -> 43.
     # ------------------------------------------------------------------
     li   a6, 1
@@ -136,7 +134,7 @@ _start:
     beq  a0, a5, fail                       # 43 != 36 -> shuffle really moved data
 
     # ------------------------------------------------------------------
-    # (E) SHUFFLE-DOWN warp reduction TREE (classic GPU pattern):
+    # (E) reduction with SHUFFLE-DOWN:
     #     iteratively shfl-down by 4,2,1 and add; lane0 ends with the sum.
     #     vreg1 = {1,2,3,4,5,6,7,8}, total = 36.
     #   step delta=4: t = vreg1 + shfl(vreg1,4)
@@ -158,7 +156,7 @@ _start:
     li   a6, 1
     .insn r 0x0B, 0, 0x22, x5, x4, a6      # vreg5 = shfl(vreg4, 1)
     .insn r 0x0B, 0, 0x10, x4, x4, x5      # vreg4 = vreg4 + vreg5
-    # lane0 of vreg4 now holds the full warp sum = 36
+    # lane0 of vreg4 now holds the full sum = 36
     li   a6, 0
     .insn r 0x0B, 0, 0x21, a0, x4, a6      # a0 = vreg4 lane0
     li   a5, 36

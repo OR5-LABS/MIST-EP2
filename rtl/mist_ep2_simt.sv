@@ -59,7 +59,7 @@ module mist_ep2_simt (
   assign v1[0] = rs1_val;
   assign v2[0] = rs2_val;
   for (genvar l = 1; l < 8; l++) begin : g_lane
-    logic [31:0] r [0:31];               // this form fits the LUT memory of FPGAs
+    logic [31:0] r [0:31];               // this form fits the memory blocks of FPGAs
     initial for (int i = 0; i < 32; i++) r[i] = '0;
     always_ff @(posedge clk) if (w_we[l]) r[w_rd] <= w_d[l];
     assign v1[l] = r[rs1];

@@ -43,8 +43,8 @@ module mist_ep2_core
   output logic              dbg_ar_done
 `ifdef RISCV_FORMAL
   ,
-  // RISC-V Formal Interface (riscv-formal). Sampled when rvfi_valid=1. Lets the
-  // standard riscv-formal checker prove ISA conformance.
+  // RISC-V Formal Interface (riscv-formal). Sampled when rvfi_valid=1. Used by the
+  // test benches.
   // Enabled only under -DRISCV_FORMAL (no synthesis cost).
   output logic              rvfi_valid,
   output logic [63:0]       rvfi_order,

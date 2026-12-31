@@ -4,7 +4,7 @@ MIST-EP2 is a multi-cycle RV32IMAC core with eight SIMT lanes.
 
 | | |
 | :--- | :--- |
-| Tested RTL | commit `0014505` |
+| Tested RTL | commit `0014505`; later commits change comments, the ID register `marchid`, which reads zero |
 | Simulator | Verilator 5.036 |
 | Compiler | xPack GCC 14.2.0; GCC 15 for the architecture tests |
 | Reference models | Spike `7d673bd`, Sail RISC-V model 0.17.1 |
